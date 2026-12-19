@@ -132,6 +132,8 @@ final class MenuBarManager {
             _ = appModel.isRefreshingGrok
             _ = appModel.settings.iconStyle
             _ = appModel.settings.isColoredIcon
+            _ = appModel.settings.grokIconStyle
+            _ = appModel.settings.grokIsColoredIcon
             _ = appModel.settings.isGrokUsageShown
             _ = appModel.settings.grokBarFillColorHex
             _ = appModel.grokErrorMessage
@@ -178,7 +180,8 @@ final class MenuBarManager {
         let status = usage?.status ?? .safe
         let isLoading = appModel.isRefreshingGrok && appModel.grokUsageData == nil
         let isStale = appModel.grokErrorMessage != nil
-        let style = appModel.settings.iconStyle
+        let style = appModel.settings.grokIconStyle
+        let isColored = appModel.settings.grokIsColoredIcon
 
         let image = renderIcon(
             percentage: percentage,
@@ -187,10 +190,11 @@ final class MenuBarManager {
             isLoading: isLoading,
             isStale: isStale,
             style: style,
-            isColored: true
+            isColored: isColored
         )
 
-        if let fill = Color(hex: appModel.settings.grokBarFillColorHex),
+        if isColored,
+           let fill = Color(hex: appModel.settings.grokBarFillColorHex),
            let tinted = tintedTemplate(image, color: NSColor(fill)) {
             button.image = tinted
         } else {

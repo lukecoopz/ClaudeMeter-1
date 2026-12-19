@@ -33,11 +33,17 @@ struct AppSettings: Codable, Equatable, Sendable {
     /// Hex RGB fill color for Grok usage bars (no `#`), default white
     var grokBarFillColorHex: String
 
-    /// Menu bar icon display style
+    /// Claude menu bar icon display style
     var iconStyle: IconStyle
 
-    /// Whether menu bar icons are shown in color instead of monochrome.
+    /// Whether the Claude menu bar icon is shown in color instead of monochrome.
     var isColoredIcon: Bool
+
+    /// Grok menu bar icon display style
+    var grokIconStyle: IconStyle
+
+    /// Whether the Grok menu bar icon is shown in color instead of monochrome.
+    var grokIsColoredIcon: Bool
 
     static let `default` = AppSettings(
         refreshInterval: 60,
@@ -49,7 +55,9 @@ struct AppSettings: Codable, Equatable, Sendable {
         isGrokUsageShown: false,
         grokBarFillColorHex: "FFFFFF",
         iconStyle: .battery,
-        isColoredIcon: true
+        isColoredIcon: true,
+        grokIconStyle: .battery,
+        grokIsColoredIcon: true
     )
 
     enum CodingKeys: String, CodingKey {
@@ -63,6 +71,8 @@ struct AppSettings: Codable, Equatable, Sendable {
         case grokBarFillColorHex = "grok_bar_fill_color_hex"
         case iconStyle = "icon_style"
         case isColoredIcon = "is_colored_icon"
+        case grokIconStyle = "grok_icon_style"
+        case grokIsColoredIcon = "grok_is_colored_icon"
     }
 }
 
@@ -81,6 +91,9 @@ extension AppSettings {
         grokBarFillColorHex = try container.decodeIfPresent(String.self, forKey: .grokBarFillColorHex) ?? defaults.grokBarFillColorHex
         iconStyle = try container.decodeIfPresent(IconStyle.self, forKey: .iconStyle) ?? defaults.iconStyle
         isColoredIcon = try container.decodeIfPresent(Bool.self, forKey: .isColoredIcon) ?? defaults.isColoredIcon
+        // Fall back to the previous shared Claude style when older settings are loaded.
+        grokIconStyle = try container.decodeIfPresent(IconStyle.self, forKey: .grokIconStyle) ?? iconStyle
+        grokIsColoredIcon = try container.decodeIfPresent(Bool.self, forKey: .grokIsColoredIcon) ?? isColoredIcon
     }
 }
 

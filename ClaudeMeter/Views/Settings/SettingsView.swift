@@ -82,9 +82,20 @@ struct SettingsView: View {
                 case .claude:
                     sessionKeySection
                     sonnetUsageSection
-                    iconStyleSection
+                    iconStyleSection(
+                        title: "Menu Bar Icon Style",
+                        subtitle: "Choose how the Claude icon appears in the menu bar",
+                        style: $appModel.settings.iconStyle,
+                        isColored: $appModel.settings.isColoredIcon
+                    )
                 case .grok:
                     grokUsageSection
+                    iconStyleSection(
+                        title: "Menu Bar Icon Style",
+                        subtitle: "Choose how the Grok icon appears in the menu bar",
+                        style: $appModel.settings.grokIconStyle,
+                        isColored: $appModel.settings.grokIsColoredIcon
+                    )
                 }
 
                 launchAtLoginSection
@@ -341,21 +352,26 @@ struct SettingsView: View {
 
     // MARK: - Icon Style Section
 
-    private var iconStyleSection: some View {
+    private func iconStyleSection(
+        title: String,
+        subtitle: String,
+        style: Binding<IconStyle>,
+        isColored: Binding<Bool>
+    ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Menu Bar Icon Style")
+                    Text(title)
                         .font(.subheadline)
 
-                    Text("Choose how ClaudeMeter appears in the menu bar")
+                    Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 Spacer()
 
-                Picker("Icon color", selection: $appModel.settings.isColoredIcon) {
+                Picker("Icon color", selection: isColored) {
                     Text("Mono").tag(false)
                     Text("Color").tag(true)
                 }
@@ -367,8 +383,8 @@ struct SettingsView: View {
             }
 
             IconStylePicker(
-                selection: $appModel.settings.iconStyle,
-                isColored: appModel.settings.isColoredIcon
+                selection: style,
+                isColored: isColored.wrappedValue
             )
         }
         .padding()
