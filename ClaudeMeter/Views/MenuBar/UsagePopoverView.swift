@@ -176,7 +176,7 @@ struct UsagePopoverView: View {
             .padding(.vertical, 4)
 
         HStack {
-            Text("Grok Usage")
+            Text("Cursor / Grok Usage")
                 .font(.headline)
             Spacer()
             if appModel.isRefreshingGrok {
@@ -202,9 +202,9 @@ struct UsagePopoverView: View {
 
         if let grokUsage = appModel.grokUsageData {
             UsageCardView(
-                title: "Weekly Usage",
+                title: "Plan Usage",
                 usageLimit: grokUsage.weeklyUsage,
-                icon: "calendar",
+                icon: "cpu",
                 windowDuration: Constants.Pacing.weeklyWindow,
                 barColor: grokBarColor
             )
@@ -222,7 +222,7 @@ struct UsagePopoverView: View {
             HStack(spacing: 8) {
                 ProgressView()
                     .controlSize(.small)
-                Text("Loading Grok usage...")
+                Text("Loading Cursor / Grok usage...")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
