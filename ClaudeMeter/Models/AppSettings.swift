@@ -27,11 +27,23 @@ struct AppSettings: Codable, Equatable, Sendable {
     /// Whether to show Sonnet usage in the popover
     var isSonnetUsageShown: Bool
 
-    /// Menu bar icon display style
+    /// Whether to show Grok usage meters in the popover
+    var isGrokUsageShown: Bool
+
+    /// Hex RGB fill color for Grok usage bars (no `#`), default white
+    var grokBarFillColorHex: String
+
+    /// Claude menu bar icon display style
     var iconStyle: IconStyle
 
-    /// Whether menu bar icons are shown in color instead of monochrome.
+    /// Whether the Claude menu bar icon is shown in color instead of monochrome.
     var isColoredIcon: Bool
+
+    /// Grok menu bar icon display style
+    var grokIconStyle: IconStyle
+
+    /// Whether the Grok menu bar icon is shown in color instead of monochrome.
+    var grokIsColoredIcon: Bool
 
     static let `default` = AppSettings(
         refreshInterval: 60,
@@ -40,8 +52,12 @@ struct AppSettings: Codable, Equatable, Sendable {
         isFirstLaunch: true,
         cachedOrganizationId: nil,
         isSonnetUsageShown: false,
+        isGrokUsageShown: false,
+        grokBarFillColorHex: "FFFFFF",
         iconStyle: .battery,
-        isColoredIcon: true
+        isColoredIcon: true,
+        grokIconStyle: .battery,
+        grokIsColoredIcon: true
     )
 
     enum CodingKeys: String, CodingKey {
@@ -51,8 +67,12 @@ struct AppSettings: Codable, Equatable, Sendable {
         case isFirstLaunch = "is_first_launch"
         case cachedOrganizationId = "cached_organization_id"
         case isSonnetUsageShown = "show_sonnet_usage"
+        case isGrokUsageShown = "show_grok_usage"
+        case grokBarFillColorHex = "grok_bar_fill_color_hex"
         case iconStyle = "icon_style"
         case isColoredIcon = "is_colored_icon"
+        case grokIconStyle = "grok_icon_style"
+        case grokIsColoredIcon = "grok_is_colored_icon"
     }
 }
 
@@ -67,8 +87,13 @@ extension AppSettings {
         isFirstLaunch = try container.decodeIfPresent(Bool.self, forKey: .isFirstLaunch) ?? defaults.isFirstLaunch
         cachedOrganizationId = try container.decodeIfPresent(UUID.self, forKey: .cachedOrganizationId)
         isSonnetUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isSonnetUsageShown) ?? defaults.isSonnetUsageShown
+        isGrokUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isGrokUsageShown) ?? defaults.isGrokUsageShown
+        grokBarFillColorHex = try container.decodeIfPresent(String.self, forKey: .grokBarFillColorHex) ?? defaults.grokBarFillColorHex
         iconStyle = try container.decodeIfPresent(IconStyle.self, forKey: .iconStyle) ?? defaults.iconStyle
         isColoredIcon = try container.decodeIfPresent(Bool.self, forKey: .isColoredIcon) ?? defaults.isColoredIcon
+        // Fall back to the previous shared Claude style when older settings are loaded.
+        grokIconStyle = try container.decodeIfPresent(IconStyle.self, forKey: .grokIconStyle) ?? iconStyle
+        grokIsColoredIcon = try container.decodeIfPresent(Bool.self, forKey: .grokIsColoredIcon) ?? isColoredIcon
     }
 }
 

@@ -19,6 +19,14 @@ struct SettingsView: View {
     @State private var notificationError: String?
 
     @State private var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
+    @State private var generalProviderTab: GeneralProviderTab = .claude
+
+    private enum GeneralProviderTab: String, CaseIterable, Identifiable {
+        case claude = "Claude"
+        case grok = "Grok"
+
+        var id: String { rawValue }
+    }
 
     var body: some View {
         TabView {
@@ -59,10 +67,37 @@ struct SettingsView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                sessionKeySection
                 refreshIntervalSection
-                sonnetUsageSection
-                iconStyleSection
+
+                Picker("Provider", selection: $generalProviderTab) {
+                    ForEach(GeneralProviderTab.allCases) { tab in
+                        Text(tab.rawValue).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityLabel("General settings provider")
+
+                switch generalProviderTab {
+                case .claude:
+                    sessionKeySection
+                    sonnetUsageSection
+                    iconStyleSection(
+                        title: "Menu Bar Icon Style",
+                        subtitle: "Choose how the Claude icon appears in the menu bar",
+                        style: $appModel.settings.iconStyle,
+                        isColored: $appModel.settings.isColoredIcon
+                    )
+                case .grok:
+                    grokUsageSection
+                    iconStyleSection(
+                        title: "Menu Bar Icon Style",
+                        subtitle: "Choose how the Grok icon appears in the menu bar",
+                        style: $appModel.settings.grokIconStyle,
+                        isColored: $appModel.settings.grokIsColoredIcon
+                    )
+                }
+
                 launchAtLoginSection
             }
         }
@@ -232,23 +267,111 @@ struct SettingsView: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
+    // MARK: - Grok Usage Section
+
+    private var grokUsageSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Show Grok Usage")
+                        .font(.subheadline)
+                    Text("Adds a second menu bar icon and Grok-only popover from `grok login`")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer()
+
+                Toggle("", isOn: $appModel.settings.isGrokUsageShown)
+                    .labelsHidden()
+                    .accessibilityLabel("Show Grok usage")
+            }
+
+            HStack {
+                Text(appModel.isGrokSignedIn ? "Grok login found" : "Not signed in — run grok login")
+                    .font(.caption)
+                    .foregroundStyle(appModel.isGrokSignedIn ? Color.green : Color.secondary)
+
+                Spacer()
+
+                Button("Refresh Status") {
+                    Task {
+                        await appModel.refreshGrokSignInStatus()
+                        if appModel.settings.isGrokUsageShown {
+                            await appModel.refreshGrokUsage()
+                        }
+                    }
+                }
+                .controlSize(.small)
+            }
+
+            if appModel.settings.isGrokUsageShown {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Grok Bar Color")
+                            .font(.subheadline)
+                        Text("Fill color for Grok usage bars (default white)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    ColorPicker(
+                        "",
+                        selection: grokBarColorBinding,
+                        supportsOpacity: false
+                    )
+                    .labelsHidden()
+                    .frame(width: 44)
+                    .accessibilityLabel("Grok bar fill color")
+                }
+            }
+        }
+        .padding()
+        .background(.quaternary.opacity(0.3))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .onAppear {
+            Task {
+                await appModel.refreshGrokSignInStatus()
+            }
+        }
+    }
+
+    private var grokBarColorBinding: Binding<Color> {
+        Binding(
+            get: {
+                Color(hex: appModel.settings.grokBarFillColorHex) ?? .white
+            },
+            set: { newColor in
+                appModel.settings.grokBarFillColorHex = newColor.hexRGBString() ?? "FFFFFF"
+            }
+        )
+    }
+
     // MARK: - Icon Style Section
 
-    private var iconStyleSection: some View {
+    private func iconStyleSection(
+        title: String,
+        subtitle: String,
+        style: Binding<IconStyle>,
+        isColored: Binding<Bool>
+    ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Menu Bar Icon Style")
+                    Text(title)
                         .font(.subheadline)
 
-                    Text("Choose how ClaudeMeter appears in the menu bar")
+                    Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 Spacer()
 
-                Picker("Icon color", selection: $appModel.settings.isColoredIcon) {
+                Picker("Icon color", selection: isColored) {
                     Text("Mono").tag(false)
                     Text("Color").tag(true)
                 }
@@ -260,8 +383,8 @@ struct SettingsView: View {
             }
 
             IconStylePicker(
-                selection: $appModel.settings.iconStyle,
-                isColored: appModel.settings.isColoredIcon
+                selection: style,
+                isColored: isColored.wrappedValue
             )
         }
         .padding()

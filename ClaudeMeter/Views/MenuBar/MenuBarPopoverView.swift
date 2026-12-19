@@ -13,10 +13,15 @@ struct MenuBarPopoverView: View {
     let onRequestClose: () -> Void
 
     var body: some View {
-        if appModel.isSetupComplete {
-            UsagePopoverView(appModel: appModel, onRequestClose: onRequestClose)
-        } else {
-            SetupWizardView(appModel: appModel)
+        switch appModel.popoverFocus {
+        case .grok:
+            UsagePopoverView(appModel: appModel, focus: .grok, onRequestClose: onRequestClose)
+        case .claude:
+            if appModel.isSetupComplete {
+                UsagePopoverView(appModel: appModel, focus: .claude, onRequestClose: onRequestClose)
+            } else {
+                SetupWizardView(appModel: appModel)
+            }
         }
     }
 }

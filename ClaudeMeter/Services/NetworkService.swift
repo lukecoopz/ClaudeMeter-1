@@ -61,6 +61,10 @@ actor NetworkService: NetworkServiceProtocol {
             if httpResponse.statusCode == 401 {
                 throw NetworkError.authenticationFailed
             }
+            // Claude returns 403 + account_session_invalid when the cookie/session expired.
+            if httpResponse.statusCode == 403, Self.isSessionAuthorizationFailure(responseBody) {
+                throw NetworkError.authenticationFailed
+            }
             if httpResponse.statusCode == 429 {
                 throw NetworkError.rateLimitExceeded
             }
@@ -78,5 +82,13 @@ actor NetworkService: NetworkServiceProtocol {
             Self.logger.error("Failed to decode response from \(endpoint): \(error.localizedDescription)\nResponse: \(responseBody)")
             throw NetworkError.decodingFailed(underlyingError: error)
         }
+    }
+
+    private static func isSessionAuthorizationFailure(_ responseBody: String) -> Bool {
+        let lowered = responseBody.lowercased()
+        return lowered.contains("account_session_invalid")
+            || lowered.contains("invalid authorization")
+            || lowered.contains("permission_error")
+            || lowered.contains("authentication")
     }
 }

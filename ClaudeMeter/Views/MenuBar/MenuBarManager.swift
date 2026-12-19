@@ -9,11 +9,12 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// Manages NSStatusItem and NSPopover presentation.
+/// Manages NSStatusItem(s) and NSPopover presentation.
 @MainActor
 final class MenuBarManager {
     private let appModel: AppModel
-    private var statusItem: NSStatusItem?
+    private var claudeStatusItem: NSStatusItem?
+    private var grokStatusItem: NSStatusItem?
     private var popover: NSPopover?
     private let iconCache = IconCache()
     private let iconRenderer = MenuBarIconRenderer()
@@ -24,7 +25,8 @@ final class MenuBarManager {
     }
 
     func start() {
-        setupStatusItem()
+        setupClaudeStatusItem()
+        updateGrokStatusItemVisibility()
         createPopover()
         observeIconUpdates()
         observeOpenPopoverRequests()
@@ -38,7 +40,8 @@ final class MenuBarManager {
     /// Starts the menu bar without calling bootstrap.
     /// Used in demo mode when state is pre-configured.
     func startWithoutBootstrap() {
-        setupStatusItem()
+        setupClaudeStatusItem()
+        updateGrokStatusItemVisibility()
         createPopover()
         observeIconUpdates()
         observeOpenPopoverRequests()
@@ -53,17 +56,44 @@ final class MenuBarManager {
 
     // MARK: - Setup
 
-    private func setupStatusItem() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        guard let button = statusItem?.button else { return }
+    private func setupClaudeStatusItem() {
+        claudeStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        guard let button = claudeStatusItem?.button else { return }
 
         button.target = self
-        button.action = #selector(togglePopover)
+        button.action = #selector(claudeStatusItemClicked(_:))
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         button.imagePosition = .imageOnly
-        button.setAccessibilityLabel("ClaudeMeter")
+        button.setAccessibilityLabel("Claude usage")
+        button.toolTip = "Claude usage"
 
-        updateIcon()
+        updateClaudeIcon()
+    }
+
+    private func updateGrokStatusItemVisibility() {
+        if appModel.settings.isGrokUsageShown {
+            if grokStatusItem == nil {
+                setupGrokStatusItem()
+            }
+            updateGrokIcon()
+        } else if let grokStatusItem {
+            NSStatusBar.system.removeStatusItem(grokStatusItem)
+            self.grokStatusItem = nil
+        }
+    }
+
+    private func setupGrokStatusItem() {
+        grokStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        guard let button = grokStatusItem?.button else { return }
+
+        button.target = self
+        button.action = #selector(grokStatusItemClicked(_:))
+        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        button.imagePosition = .imageOnly
+        button.setAccessibilityLabel("Grok usage")
+        button.toolTip = "Grok usage"
+
+        updateGrokIcon()
     }
 
     private func createPopover() {
@@ -87,7 +117,7 @@ final class MenuBarManager {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.showPopover()
+                self?.showPopover(focus: .claude, relativeTo: self?.claudeStatusItem?.button)
             }
         }
     }
@@ -97,20 +127,30 @@ final class MenuBarManager {
     private func observeIconUpdates() {
         withObservationTracking {
             _ = appModel.usageData
+            _ = appModel.grokUsageData
             _ = appModel.isLoading
+            _ = appModel.isRefreshingGrok
             _ = appModel.settings.iconStyle
             _ = appModel.settings.isColoredIcon
+            _ = appModel.settings.grokIconStyle
+            _ = appModel.settings.grokIsColoredIcon
+            _ = appModel.settings.isGrokUsageShown
+            _ = appModel.settings.grokBarFillColorHex
+            _ = appModel.grokErrorMessage
+            _ = appModel.popoverFocus
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.updateIcon()
+                self.updateGrokStatusItemVisibility()
+                self.updateClaudeIcon()
+                self.updateGrokIcon()
                 self.observeIconUpdates()
             }
         }
     }
 
-    private func updateIcon() {
-        guard let button = statusItem?.button else { return }
+    private func updateClaudeIcon() {
+        guard let button = claudeStatusItem?.button else { return }
 
         let percentage = clamped(appModel.usageData?.sessionUsage.percentage ?? 0)
         let weeklyPercentage = clamped(appModel.usageData?.weeklyUsage.percentage ?? 0)
@@ -120,6 +160,57 @@ final class MenuBarManager {
         let style = appModel.settings.iconStyle
         let isColored = appModel.settings.isColoredIcon
 
+        button.image = renderIcon(
+            percentage: percentage,
+            weeklyPercentage: weeklyPercentage,
+            status: status,
+            isLoading: isLoading,
+            isStale: isStale,
+            style: style,
+            isColored: isColored
+        )
+    }
+
+    private func updateGrokIcon() {
+        guard appModel.settings.isGrokUsageShown, let button = grokStatusItem?.button else { return }
+
+        let usage = appModel.grokUsageData?.primaryUsage
+        let percentage = clamped(usage?.percentage ?? 0)
+        let otherPercentage = clamped(appModel.grokUsageData?.otherModels.percentage ?? percentage)
+        let status = usage?.status ?? .safe
+        let isLoading = appModel.isRefreshingGrok && appModel.grokUsageData == nil
+        let isStale = appModel.grokErrorMessage != nil
+        let style = appModel.settings.grokIconStyle
+        let isColored = appModel.settings.grokIsColoredIcon
+
+        let image = renderIcon(
+            percentage: percentage,
+            weeklyPercentage: otherPercentage,
+            status: status,
+            isLoading: isLoading,
+            isStale: isStale,
+            style: style,
+            isColored: isColored
+        )
+
+        if isColored,
+           let fill = Color(hex: appModel.settings.grokBarFillColorHex),
+           let tinted = tintedTemplate(image, color: NSColor(fill)) {
+            button.image = tinted
+        } else {
+            button.image = image
+        }
+    }
+
+    private func renderIcon(
+        percentage: Double,
+        weeklyPercentage: Double,
+        status: UsageStatus,
+        isLoading: Bool,
+        isStale: Bool,
+        style: IconStyle,
+        isColored: Bool
+    ) -> NSImage {
         if let cachedImage = iconCache.get(
             percentage: percentage,
             status: status,
@@ -129,8 +220,7 @@ final class MenuBarManager {
             weeklyPercentage: weeklyPercentage,
             isColored: isColored
         ) {
-            button.image = cachedImage
-            return
+            return cachedImage
         }
 
         let image = iconRenderer.render(
@@ -154,9 +244,23 @@ final class MenuBarManager {
             isColored: isColored
         )
 
-        button.image = image
+        return image
     }
 
+    private func tintedTemplate(_ image: NSImage, color: NSColor) -> NSImage? {
+        let size = image.size
+        guard size.width > 0, size.height > 0 else { return image }
+
+        let tinted = NSImage(size: size)
+        tinted.lockFocus()
+        color.set()
+        let rect = NSRect(origin: .zero, size: size)
+        image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0)
+        rect.fill(using: .sourceAtop)
+        tinted.unlockFocus()
+        tinted.isTemplate = false
+        return tinted
+    }
 
     private func clamped(_ value: Double) -> Double {
         max(0, min(value, 100))
@@ -164,16 +268,39 @@ final class MenuBarManager {
 
     // MARK: - Popover Control
 
-    @objc private func togglePopover() {
-        guard let popover else { return }
-        popover.isShown ? closePopover() : showPopover()
+    @objc private func claudeStatusItemClicked(_ sender: NSStatusBarButton?) {
+        togglePopover(focus: .claude, sender: sender ?? claudeStatusItem?.button)
     }
 
-    private func showPopover() {
-        guard let button = statusItem?.button, let popover else { return }
-        guard !popover.isShown else { return }
+    @objc private func grokStatusItemClicked(_ sender: NSStatusBarButton?) {
+        togglePopover(focus: .grok, sender: sender ?? grokStatusItem?.button)
+    }
 
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    private func togglePopover(focus: UsagePopoverFocus, sender: NSView?) {
+        guard let popover else { return }
+        if popover.isShown, appModel.popoverFocus == focus {
+            closePopover()
+        } else {
+            if popover.isShown {
+                closePopover()
+            }
+            showPopover(focus: focus, relativeTo: sender)
+        }
+    }
+
+    private func showPopover(focus: UsagePopoverFocus, relativeTo button: NSView?) {
+        guard let popover else { return }
+        let anchor: NSView?
+        switch focus {
+        case .claude:
+            anchor = button ?? claudeStatusItem?.button
+        case .grok:
+            anchor = button ?? grokStatusItem?.button
+        }
+        guard let anchor else { return }
+
+        appModel.popoverFocus = focus
+        popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
         NSApp.activate(ignoringOtherApps: true)
     }
 
