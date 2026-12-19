@@ -19,6 +19,14 @@ struct SettingsView: View {
     @State private var notificationError: String?
 
     @State private var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
+    @State private var generalProviderTab: GeneralProviderTab = .claude
+
+    private enum GeneralProviderTab: String, CaseIterable, Identifiable {
+        case claude = "Claude"
+        case grok = "Grok"
+
+        var id: String { rawValue }
+    }
 
     var body: some View {
         TabView {
@@ -59,11 +67,26 @@ struct SettingsView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                sessionKeySection
                 refreshIntervalSection
-                sonnetUsageSection
-                grokUsageSection
-                iconStyleSection
+
+                Picker("Provider", selection: $generalProviderTab) {
+                    ForEach(GeneralProviderTab.allCases) { tab in
+                        Text(tab.rawValue).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityLabel("General settings provider")
+
+                switch generalProviderTab {
+                case .claude:
+                    sessionKeySection
+                    sonnetUsageSection
+                    iconStyleSection
+                case .grok:
+                    grokUsageSection
+                }
+
                 launchAtLoginSection
             }
         }
