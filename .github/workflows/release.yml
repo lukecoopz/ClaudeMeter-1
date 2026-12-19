@@ -54,6 +54,30 @@ jobs:
 
           echo "Updated version to ${{ steps.version.outputs.version }} (build $BUILD_NUMBER)"
 
+      - name: Check release secrets
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          missing=0
+          for name in APPLE_CERTIFICATE_BASE64 APPLE_CERTIFICATE_PASSWORD APPLE_TEAM_ID \
+                      APP_STORE_CONNECT_API_KEY_BASE64 APP_STORE_CONNECT_KEY_ID \
+                      APP_STORE_CONNECT_ISSUER_ID HOMEBREW_TAP_DEPLOY_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Add the secrets listed in RELEASING.md, then re-run this workflow."
+            exit 1
+          fi
+
       - name: Install Apple certificate
         env:
           APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
@@ -172,21 +196,30 @@ jobs:
 
       - name: Update Homebrew tap
         env:
-          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
         run: |
           SHA=$(shasum -a 256 ClaudeMeter-${{ steps.version.outputs.version }}.zip | cut -d' ' -f1)
 
-          git clone https://x-access-token:${TAP_TOKEN}@github.com/eddmann/homebrew-tap.git
+          mkdir -p ~/.ssh
+          printf '%s\n' "$HOMEBREW_TAP_DEPLOY_KEY" > ~/.ssh/tap_deploy
+          chmod 600 ~/.ssh/tap_deploy
+          ssh-keyscan github.com >> ~/.ssh/known_hosts
+
+          GIT_SSH_COMMAND='ssh -i ~/.ssh/tap_deploy -o IdentitiesOnly=yes' \
+            git clone git@github.com:lukecoopz/homebrew-tap.git
+          python3 scripts/update-homebrew-cask.py \
+            --cask homebrew-tap/Casks/claudemeter.rb \
+            --version "${{ steps.version.outputs.version }}" \
+            --sha256 "$SHA"
+
           cd homebrew-tap
-
-          sed -i '' "s/version \".*\"/version \"${{ steps.version.outputs.version }}\"/" Casks/claudemeter.rb
-          sed -i '' "s/sha256 \".*\"/sha256 \"${SHA}\"/" Casks/claudemeter.rb
-
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Casks/claudemeter.rb
+          git diff --cached --quiet && exit 0
           git commit -m "chore(claudemeter): update to ${{ steps.version.outputs.version }}"
-          git push
+          GIT_SSH_COMMAND='ssh -i ~/.ssh/tap_deploy -o IdentitiesOnly=yes' git push
+          rm -f ~/.ssh/tap_deploy
 
       - name: Cleanup keychain
         if: always()

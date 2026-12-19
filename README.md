@@ -59,12 +59,12 @@ Configure your Claude session, refresh interval, icon style, and notification th
 ### Homebrew (Recommended)
 
 ```bash
-brew install eddmann/tap/claudemeter
+brew install lukecoopz/tap/claudemeter
 ```
 
 ### Manual Download
 
-1. Download the latest release from [GitHub Releases](https://github.com/eddmann/ClaudeMeter/releases)
+1. Download the latest release from [GitHub Releases](https://github.com/lukecoopz/ClaudeMeter-1/releases)
 2. Unzip and move `ClaudeMeter.app` to Applications
 3. Double-click to open
 
