@@ -16,17 +16,23 @@ final class AppModel {
     }
 
     var usageData: UsageData?
+    var grokUsageData: GrokUsageData?
     var isLoading: Bool = false
     var isRefreshing: Bool = false
+    var isRefreshingGrok: Bool = false
     var errorMessage: String?
+    var grokErrorMessage: String?
     var isSetupComplete: Bool = false
     var isReady: Bool = false
+    var isGrokSignedIn: Bool = false
 
     // MARK: - Dependencies
 
     @ObservationIgnored private let settingsRepository: SettingsRepositoryProtocol
     @ObservationIgnored private let keychainRepository: KeychainRepositoryProtocol
     @ObservationIgnored private let usageService: UsageServiceProtocol
+    @ObservationIgnored private let grokUsageService: GrokUsageServiceProtocol
+    @ObservationIgnored private let grokAuthRepository: GrokAuthRepositoryProtocol
     @ObservationIgnored private let notificationService: NotificationServiceProtocol
     @ObservationIgnored private let sessionKeyImportService: SessionKeyImportServiceProtocol
 
@@ -44,12 +50,15 @@ final class AppModel {
         settingsRepository: SettingsRepositoryProtocol = SettingsRepository(),
         keychainRepository: KeychainRepositoryProtocol = KeychainRepository(),
         usageService: UsageServiceProtocol? = nil,
+        grokUsageService: GrokUsageServiceProtocol? = nil,
+        grokAuthRepository: GrokAuthRepositoryProtocol = GrokAuthRepository(),
         notificationService: NotificationServiceProtocol? = nil,
         sessionKeyImportService: SessionKeyImportServiceProtocol = SessionKeyImportService()
     ) {
         self.settingsRepository = settingsRepository
         self.keychainRepository = keychainRepository
         self.sessionKeyImportService = sessionKeyImportService
+        self.grokAuthRepository = grokAuthRepository
 
         let networkService = NetworkService()
         let cacheRepository = CacheRepository()
@@ -60,6 +69,7 @@ final class AppModel {
             settingsRepository: settingsRepository
         )
         self.usageService = usageService
+        self.grokUsageService = grokUsageService ?? GrokUsageService()
         self.notificationService = notificationService ?? NotificationService(
             settingsRepository: settingsRepository
         )
@@ -75,11 +85,14 @@ final class AppModel {
         hasLoadedSettings = true
 
         isSetupComplete = await keychainRepository.exists(account: "default")
+        isGrokSignedIn = await grokAuthRepository.isSignedIn()
         isReady = true
 
         if isSetupComplete {
             await refreshUsage(forceRefresh: true)
             startRefreshLoop()
+        } else if settings.isGrokUsageShown {
+            await refreshGrokUsage()
         }
 
         startWakeObserver()
@@ -88,6 +101,14 @@ final class AppModel {
     // MARK: - Usage
 
     func refreshUsage(forceRefresh: Bool = false) async {
+        if settings.isGrokUsageShown {
+            Task { await refreshGrokUsage() }
+        } else {
+            grokUsageData = nil
+            grokErrorMessage = nil
+            isRefreshingGrok = false
+        }
+
         guard isSetupComplete else {
             usageData = nil
             return
@@ -115,6 +136,41 @@ final class AppModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    func refreshGrokUsage() async {
+        guard settings.isGrokUsageShown else {
+            grokUsageData = nil
+            grokErrorMessage = nil
+            isRefreshingGrok = false
+            return
+        }
+        guard !isRefreshingGrok else { return }
+
+        isRefreshingGrok = true
+        grokErrorMessage = nil
+        defer { isRefreshingGrok = false }
+
+        isGrokSignedIn = await grokAuthRepository.isSignedIn()
+
+        do {
+            grokUsageData = try await grokUsageService.fetchUsage()
+            isGrokSignedIn = true
+        } catch let error as GrokUsageError {
+            grokErrorMessage = error.localizedDescription
+            switch error {
+            case .notSignedIn, .authenticationFailed:
+                isGrokSignedIn = false
+            default:
+                break
+            }
+        } catch {
+            grokErrorMessage = error.localizedDescription
+        }
+    }
+
+    func refreshGrokSignInStatus() async {
+        isGrokSignedIn = await grokAuthRepository.isSignedIn()
     }
 
     // MARK: - Session Key
@@ -207,6 +263,10 @@ final class AppModel {
 
         if previous.refreshInterval != settings.refreshInterval {
             startRefreshLoop()
+        }
+
+        if previous.isGrokUsageShown != settings.isGrokUsageShown {
+            Task { await refreshGrokUsage() }
         }
     }
 

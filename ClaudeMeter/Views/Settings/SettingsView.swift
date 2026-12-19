@@ -62,6 +62,7 @@ struct SettingsView: View {
                 sessionKeySection
                 refreshIntervalSection
                 sonnetUsageSection
+                grokUsageSection
                 iconStyleSection
                 launchAtLoginSection
             }
@@ -230,6 +231,89 @@ struct SettingsView: View {
         .padding()
         .background(.quaternary.opacity(0.3))
         .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    // MARK: - Grok Usage Section
+
+    private var grokUsageSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Show Grok Usage")
+                        .font(.subheadline)
+                    Text("Display Grok Build weekly and monthly meters in the popover")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer()
+
+                Toggle("", isOn: $appModel.settings.isGrokUsageShown)
+                    .labelsHidden()
+                    .accessibilityLabel("Show Grok usage")
+            }
+
+            HStack {
+                Text(appModel.isGrokSignedIn ? "Grok login found" : "Not signed in — run grok login")
+                    .font(.caption)
+                    .foregroundStyle(appModel.isGrokSignedIn ? Color.green : Color.secondary)
+
+                Spacer()
+
+                Button("Refresh Status") {
+                    Task {
+                        await appModel.refreshGrokSignInStatus()
+                        if appModel.settings.isGrokUsageShown {
+                            await appModel.refreshGrokUsage()
+                        }
+                    }
+                }
+                .controlSize(.small)
+            }
+
+            if appModel.settings.isGrokUsageShown {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Grok Bar Color")
+                            .font(.subheadline)
+                        Text("Fill color for Grok usage bars (default white)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    ColorPicker(
+                        "",
+                        selection: grokBarColorBinding,
+                        supportsOpacity: false
+                    )
+                    .labelsHidden()
+                    .frame(width: 44)
+                    .accessibilityLabel("Grok bar fill color")
+                }
+            }
+        }
+        .padding()
+        .background(.quaternary.opacity(0.3))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .onAppear {
+            Task {
+                await appModel.refreshGrokSignInStatus()
+            }
+        }
+    }
+
+    private var grokBarColorBinding: Binding<Color> {
+        Binding(
+            get: {
+                Color(hex: appModel.settings.grokBarFillColorHex) ?? .white
+            },
+            set: { newColor in
+                appModel.settings.grokBarFillColorHex = newColor.hexRGBString() ?? "FFFFFF"
+            }
+        )
     }
 
     // MARK: - Icon Style Section

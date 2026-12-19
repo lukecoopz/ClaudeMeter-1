@@ -14,6 +14,17 @@ struct UsagePopoverView: View {
     let onRequestClose: (() -> Void)?
     @Environment(\.openSettings) private var openSettings
 
+    private var grokBarColor: Color {
+        Color(hex: appModel.settings.grokBarFillColorHex) ?? .white
+    }
+
+    private var popoverHeight: CGFloat {
+        if appModel.settings.isGrokUsageShown {
+            return 620
+        }
+        return 460
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             // Header
@@ -112,6 +123,10 @@ struct UsagePopoverView: View {
                                 windowDuration: Constants.Pacing.weeklyWindow
                             )
                         }
+
+                        if appModel.settings.isGrokUsageShown {
+                            grokSection
+                        }
                     }
                     .padding()
                 }
@@ -149,10 +164,70 @@ struct UsagePopoverView: View {
             }
             .padding()
         }
-        .frame(width: 320, height: 460)
+        .frame(width: 320, height: popoverHeight)
         .background(Color(nsColor: .windowBackgroundColor))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Usage Dashboard")
+    }
+
+    @ViewBuilder
+    private var grokSection: some View {
+        Divider()
+            .padding(.vertical, 4)
+
+        HStack {
+            Text("Grok Usage")
+                .font(.headline)
+            Spacer()
+            if appModel.isRefreshingGrok {
+                ProgressView()
+                    .controlSize(.small)
+            }
+        }
+
+        if let grokError = appModel.grokErrorMessage {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundColor(.orange)
+                Text(grokError)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .background(Color.orange.opacity(0.1))
+            .cornerRadius(8)
+        }
+
+        if let grokUsage = appModel.grokUsageData {
+            UsageCardView(
+                title: "Weekly Usage",
+                usageLimit: grokUsage.weeklyUsage,
+                icon: "calendar",
+                windowDuration: Constants.Pacing.weeklyWindow,
+                barColor: grokBarColor
+            )
+
+            if let monthlyUsage = grokUsage.monthlyUsage {
+                UsageCardView(
+                    title: "Monthly Allowance",
+                    usageLimit: monthlyUsage,
+                    icon: "creditcard",
+                    windowDuration: Constants.Pacing.monthlyWindow,
+                    barColor: grokBarColor
+                )
+            }
+        } else if appModel.grokErrorMessage == nil {
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Loading Grok usage...")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private func openSettingsFront() {

@@ -13,6 +13,12 @@ struct UsageCardView: View {
     let usageLimit: UsageLimit
     let icon: String
     let windowDuration: TimeInterval?
+    /// Optional override for the progress bar fill (e.g. white for Grok).
+    var barColor: Color? = nil
+
+    private var progressColor: Color {
+        barColor ?? usageLimit.status.color
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -57,7 +63,7 @@ struct UsageCardView: View {
 
                     // Progress
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(usageLimit.status.color)
+                        .fill(progressColor)
                         .frame(width: geometry.size.width * min(usageLimit.percentage / 100, 1.0))
                 }
             }

@@ -27,6 +27,12 @@ struct AppSettings: Codable, Equatable, Sendable {
     /// Whether to show Sonnet usage in the popover
     var isSonnetUsageShown: Bool
 
+    /// Whether to show Grok usage meters in the popover
+    var isGrokUsageShown: Bool
+
+    /// Hex RGB fill color for Grok usage bars (no `#`), default white
+    var grokBarFillColorHex: String
+
     /// Menu bar icon display style
     var iconStyle: IconStyle
 
@@ -40,6 +46,8 @@ struct AppSettings: Codable, Equatable, Sendable {
         isFirstLaunch: true,
         cachedOrganizationId: nil,
         isSonnetUsageShown: false,
+        isGrokUsageShown: false,
+        grokBarFillColorHex: "FFFFFF",
         iconStyle: .battery,
         isColoredIcon: true
     )
@@ -51,6 +59,8 @@ struct AppSettings: Codable, Equatable, Sendable {
         case isFirstLaunch = "is_first_launch"
         case cachedOrganizationId = "cached_organization_id"
         case isSonnetUsageShown = "show_sonnet_usage"
+        case isGrokUsageShown = "show_grok_usage"
+        case grokBarFillColorHex = "grok_bar_fill_color_hex"
         case iconStyle = "icon_style"
         case isColoredIcon = "is_colored_icon"
     }
@@ -67,6 +77,8 @@ extension AppSettings {
         isFirstLaunch = try container.decodeIfPresent(Bool.self, forKey: .isFirstLaunch) ?? defaults.isFirstLaunch
         cachedOrganizationId = try container.decodeIfPresent(UUID.self, forKey: .cachedOrganizationId)
         isSonnetUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isSonnetUsageShown) ?? defaults.isSonnetUsageShown
+        isGrokUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isGrokUsageShown) ?? defaults.isGrokUsageShown
+        grokBarFillColorHex = try container.decodeIfPresent(String.self, forKey: .grokBarFillColorHex) ?? defaults.grokBarFillColorHex
         iconStyle = try container.decodeIfPresent(IconStyle.self, forKey: .iconStyle) ?? defaults.iconStyle
         isColoredIcon = try container.decodeIfPresent(Bool.self, forKey: .isColoredIcon) ?? defaults.isColoredIcon
     }
