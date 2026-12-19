@@ -172,9 +172,9 @@ final class MenuBarManager {
     private func updateGrokIcon() {
         guard appModel.settings.isGrokUsageShown, let button = grokStatusItem?.button else { return }
 
-        let usage = appModel.grokUsageData?.monthlyUsage ?? appModel.grokUsageData?.weeklyUsage
+        let usage = appModel.grokUsageData?.primaryUsage
         let percentage = clamped(usage?.percentage ?? 0)
-        let weeklyPercentage = clamped(appModel.grokUsageData?.weeklyUsage.percentage ?? percentage)
+        let otherPercentage = clamped(appModel.grokUsageData?.otherModels.percentage ?? percentage)
         let status = usage?.status ?? .safe
         let isLoading = appModel.isRefreshingGrok && appModel.grokUsageData == nil
         let isStale = appModel.grokErrorMessage != nil
@@ -182,7 +182,7 @@ final class MenuBarManager {
 
         let image = renderIcon(
             percentage: percentage,
-            weeklyPercentage: weeklyPercentage,
+            weeklyPercentage: otherPercentage,
             status: status,
             isLoading: isLoading,
             isStale: isStale,

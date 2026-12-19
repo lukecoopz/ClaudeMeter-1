@@ -14,6 +14,15 @@ actor GrokAuthRepository: GrokAuthRepositoryProtocol {
         (try? await loadAccessToken()) != nil
     }
 
+    func loadPlanHint() async -> String? {
+        // Cursor/Grok Build plan name lives in Cursor prefs more often than auth.json.
+        // Prefer stripe membership type when present.
+        if let membership = readCursorMembershipType(), !membership.isEmpty {
+            return membership.capitalized
+        }
+        return nil
+    }
+
     func loadAccessToken() async throws -> String {
         let authURL = try authFileURL()
         guard fileManager.fileExists(atPath: authURL.path) else {
@@ -49,6 +58,33 @@ actor GrokAuthRepository: GrokAuthRepositoryProtocol {
         }
 
         return token
+    }
+
+    private func readCursorMembershipType() -> String? {
+        let dbPath = fileManager.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
+            .path
+        guard fileManager.fileExists(atPath: dbPath) else { return nil }
+
+        // Lightweight sqlite query via `sqlite3` CLI to avoid linking SQLite.
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        process.arguments = [
+            dbPath,
+            "SELECT value FROM ItemTable WHERE key = 'cursorAuth/stripeMembershipType' LIMIT 1;"
+        ]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = Pipe()
+        do {
+            try process.run()
+            process.waitUntilExit()
+            let value = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return (value?.isEmpty == false) ? value : nil
+        } catch {
+            return nil
+        }
     }
 
     func clientVersionHint() -> String {

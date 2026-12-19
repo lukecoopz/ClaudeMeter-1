@@ -1,11 +1,12 @@
 import Foundation
 import os
 
-/// Fetches Grok / Cursor Build usage.
-/// Prefers `grok usage --json` (supports `cursor::session` logins), then falls back
-/// to the CLI billing proxy for classic `auth.x.ai` tokens.
+/// Fetches Grok usage for the menu bar.
+/// Prefers Cursor dashboard period usage (Grok Models / Other Models), then
+/// `grok usage --json`, then the classic CLI billing proxy.
 actor GrokUsageService: GrokUsageServiceProtocol {
     private static let logger = Logger(subsystem: "com.claudemeter", category: "GrokUsageService")
+    private static let dashboardUsageURL = "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage"
     private static let billingBaseURL = "https://cli-chat-proxy.grok.com/v1/billing"
 
     private let authRepository: GrokAuthRepository
@@ -20,18 +21,92 @@ actor GrokUsageService: GrokUsageServiceProtocol {
     }
 
     func fetchUsage() async throws -> GrokUsageData {
+        let token = try? await authRepository.loadAccessToken()
+        let planHint = try? await authRepository.loadPlanHint()
+
+        if let token {
+            do {
+                return try await fetchViaCursorDashboard(token: token, planName: planHint)
+            } catch {
+                Self.logger.debug("Cursor dashboard usage failed: \(error.localizedDescription)")
+            }
+        }
+
         do {
-            return try await fetchViaCLI()
+            return try await fetchViaCLI(planName: planHint)
         } catch {
-            Self.logger.debug("grok usage --json failed, trying billing API: \(error.localizedDescription)")
+            Self.logger.debug("grok usage --json failed: \(error.localizedDescription)")
         }
 
         return try await fetchViaBillingAPI()
     }
 
+    // MARK: - Cursor dashboard (Grok Models / Other Models)
+
+    private func fetchViaCursorDashboard(token: String, planName: String?) async throws -> GrokUsageData {
+        guard let url = URL(string: Self.dashboardUsageURL) else {
+            throw GrokUsageError.invalidURL
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = Data("{}".utf8)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw GrokUsageError.networkUnavailable
+        }
+
+        guard let http = response as? HTTPURLResponse else {
+            throw GrokUsageError.invalidResponse
+        }
+        switch http.statusCode {
+        case 200...299:
+            break
+        case 401, 403:
+            throw GrokUsageError.authenticationFailed
+        default:
+            throw GrokUsageError.httpError(statusCode: http.statusCode)
+        }
+
+        let decoded: CursorDashboardUsageResponse
+        do {
+            decoded = try JSONDecoder().decode(CursorDashboardUsageResponse.self, from: data)
+        } catch {
+            Self.logger.error("Failed to decode Cursor dashboard usage: \(error.localizedDescription)")
+            throw GrokUsageError.decodingFailed
+        }
+
+        guard let planUsage = decoded.planUsage else {
+            throw GrokUsageError.invalidResponse
+        }
+
+        let renewsAt = decoded.billingCycleEndDate()
+            ?? Date().addingTimeInterval(Constants.Pacing.monthlyWindow)
+        let grokPct = max(0, min(100, planUsage.autoPercentUsed ?? planUsage.totalPercentUsed ?? 0))
+        let otherPct = max(0, min(100, planUsage.apiPercentUsed ?? 0))
+        let resolvedPlan = planName ?? "Pro"
+
+        return GrokUsageData(
+            grokModels: UsageLimit(utilization: grokPct, resetAt: renewsAt),
+            otherModels: UsageLimit(utilization: otherPct, resetAt: renewsAt),
+            planName: resolvedPlan,
+            planPriceLabel: GrokUsageData.priceLabel(forPlan: resolvedPlan),
+            renewsAt: renewsAt,
+            totalPercentUsed: planUsage.totalPercentUsed,
+            lastUpdated: Date()
+        )
+    }
+
     // MARK: - CLI (`grok usage --json`)
 
-    private func fetchViaCLI() async throws -> GrokUsageData {
+    private func fetchViaCLI(planName: String?) async throws -> GrokUsageData {
         guard let executable = resolveGrokExecutable() else {
             throw GrokUsageError.invalidResponse
         }
@@ -41,7 +116,6 @@ actor GrokUsageService: GrokUsageServiceProtocol {
         do {
             response = try JSONDecoder().decode(GrokCLIUsageResponse.self, from: data)
         } catch {
-            Self.logger.error("Failed to decode grok usage --json: \(error.localizedDescription)")
             throw GrokUsageError.decodingFailed
         }
 
@@ -53,15 +127,18 @@ actor GrokUsageService: GrokUsageServiceProtocol {
         let resetAt = parseDate(response.resetsAt)
             ?? Date().addingTimeInterval(Constants.Pacing.monthlyWindow)
         let limit = UsageLimit(utilization: utilization, resetAt: resetAt)
+        let resolvedPlan = response.plan ?? planName
 
-        let period = (response.period ?? "monthly").lowercased()
-        if period.contains("week") {
-            return GrokUsageData(weeklyUsage: limit, monthlyUsage: nil, lastUpdated: Date())
-        }
-
-        // Monthly (and unknown) periods: expose as monthly + mirror into weekly so the
-        // popover can still show two identifying bars for Cursor/Grok Build plans.
-        return GrokUsageData(weeklyUsage: limit, monthlyUsage: limit, lastUpdated: Date())
+        // CLI only exposes one pooled percent — mirror into both dashboard bars.
+        return GrokUsageData(
+            grokModels: limit,
+            otherModels: limit,
+            planName: resolvedPlan,
+            planPriceLabel: GrokUsageData.priceLabel(forPlan: resolvedPlan),
+            renewsAt: resetAt,
+            totalPercentUsed: utilization,
+            lastUpdated: Date()
+        )
     }
 
     private func runGrokUsageJSON(executable: String) async throws -> Data {
@@ -86,11 +163,9 @@ actor GrokUsageService: GrokUsageServiceProtocol {
                 }
 
                 let data = stdout.fileHandleForReading.readDataToEndOfFile()
-                let errData = stderr.fileHandleForReading.readDataToEndOfFile()
-                let errText = String(data: errData, encoding: .utf8) ?? ""
+                let errText = String(data: stderr.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
 
                 if process.terminationStatus != 0 {
-                    Self.logger.error("grok usage --json exited \(process.terminationStatus): \(errText)")
                     if errText.localizedCaseInsensitiveContains("not signed in")
                         || errText.localizedCaseInsensitiveContains("authenticate") {
                         continuation.resume(throwing: GrokUsageError.authenticationFailed)
@@ -100,7 +175,6 @@ actor GrokUsageService: GrokUsageServiceProtocol {
                     return
                 }
 
-                // CLI may print progress lines before JSON — take the last JSON object.
                 if let jsonData = Self.extractJSONObject(from: data) {
                     continuation.resume(returning: jsonData)
                 } else {
@@ -114,12 +188,10 @@ actor GrokUsageService: GrokUsageServiceProtocol {
         if let _ = try? JSONSerialization.jsonObject(with: data) {
             return data
         }
-        guard let text = String(data: data, encoding: .utf8) else { return nil }
-        guard let start = text.lastIndex(of: "{"), let end = text.lastIndex(of: "}") else {
-            return nil
-        }
-        let slice = String(text[start...end])
-        guard let sliceData = slice.data(using: .utf8),
+        guard let text = String(data: data, encoding: .utf8),
+              let start = text.lastIndex(of: "{"),
+              let end = text.lastIndex(of: "}"),
+              let sliceData = String(text[start...end]).data(using: .utf8),
               let _ = try? JSONSerialization.jsonObject(with: sliceData) else {
             return nil
         }
@@ -147,8 +219,7 @@ actor GrokUsageService: GrokUsageServiceProtocol {
         do {
             try process.run()
             process.waitUntilExit()
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            let path = String(data: data, encoding: .utf8)?
+            let path = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if !path.isEmpty, FileManager.default.isExecutableFile(atPath: path) {
                 return path
@@ -170,33 +241,27 @@ actor GrokUsageService: GrokUsageServiceProtocol {
         }
 
         let clientVersion = await authRepository.clientVersionHint()
-
-        async let weeklyTask = fetchCreditsBilling(token: token, clientVersion: clientVersion)
-        async let monthlyTask = fetchMonthlyBilling(token: token, clientVersion: clientVersion)
-
-        do {
-            let weeklyResponse = try await weeklyTask
-            let monthlyResponse = try? await monthlyTask
-            let weeklyUsage = try mapWeeklyUsage(from: weeklyResponse)
-            let monthlyUsage = monthlyResponse.flatMap { mapMonthlyUsage(from: $0) }
-            return GrokUsageData(
-                weeklyUsage: weeklyUsage,
-                monthlyUsage: monthlyUsage,
-                lastUpdated: Date()
-            )
-        } catch {
-            throw error
-        }
-    }
-
-    private func fetchCreditsBilling(token: String, clientVersion: String) async throws -> GrokCreditsBillingResponse {
         let url = URL(string: "\(Self.billingBaseURL)?format=credits")!
-        return try await request(url: url, token: token, clientVersion: clientVersion)
-    }
+        let credits: GrokCreditsBillingResponse = try await request(
+            url: url,
+            token: token,
+            clientVersion: clientVersion
+        )
 
-    private func fetchMonthlyBilling(token: String, clientVersion: String) async throws -> GrokMonthlyBillingResponse {
-        let url = URL(string: Self.billingBaseURL)!
-        return try await request(url: url, token: token, clientVersion: clientVersion)
+        let utilization = max(0, credits.config.creditUsagePercent ?? 0)
+        let resetRaw = credits.config.currentPeriod?.end ?? credits.config.billingPeriodEnd
+        let resetAt = parseDate(resetRaw) ?? Date().addingTimeInterval(Constants.Pacing.weeklyWindow)
+        let limit = UsageLimit(utilization: utilization, resetAt: resetAt)
+
+        return GrokUsageData(
+            grokModels: limit,
+            otherModels: limit,
+            planName: nil,
+            planPriceLabel: nil,
+            renewsAt: resetAt,
+            totalPercentUsed: utilization,
+            lastUpdated: Date()
+        )
     }
 
     private func request<T: Decodable>(url: URL, token: String, clientVersion: String) async throws -> T {
@@ -213,7 +278,6 @@ actor GrokUsageService: GrokUsageServiceProtocol {
         do {
             (data, response) = try await session.data(for: request)
         } catch {
-            Self.logger.error("Grok billing request failed: \(error.localizedDescription)")
             throw GrokUsageError.networkUnavailable
         }
 
@@ -233,38 +297,17 @@ actor GrokUsageService: GrokUsageServiceProtocol {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
-            Self.logger.error("Failed to decode Grok billing response: \(error.localizedDescription)")
             throw GrokUsageError.decodingFailed
         }
     }
 
-    private func mapWeeklyUsage(from response: GrokCreditsBillingResponse) throws -> UsageLimit {
-        let utilization = max(0, response.config.creditUsagePercent ?? 0)
-        let resetRaw = response.config.currentPeriod?.end ?? response.config.billingPeriodEnd
-        let resetAt = parseDate(resetRaw) ?? Date().addingTimeInterval(Constants.Pacing.weeklyWindow)
-        return UsageLimit(utilization: utilization, resetAt: resetAt)
-    }
-
-    private func mapMonthlyUsage(from response: GrokMonthlyBillingResponse) -> UsageLimit? {
-        guard let limit = response.config.monthlyLimit?.val, limit > 0 else {
-            return nil
-        }
-        let used = max(0, response.config.used?.val ?? 0)
-        let utilization = min(100, (used / limit) * 100)
-        let resetAt = parseDate(response.config.billingPeriodEnd)
-            ?? Date().addingTimeInterval(Constants.Pacing.monthlyWindow)
-        return UsageLimit(utilization: utilization, resetAt: resetAt)
-    }
-
     private func parseDate(_ rawValue: String?) -> Date? {
         guard let rawValue else { return nil }
-
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = fractional.date(from: rawValue) {
             return date
         }
-
         let whole = ISO8601DateFormatter()
         whole.formatOptions = [.withInternetDateTime]
         return whole.date(from: rawValue)

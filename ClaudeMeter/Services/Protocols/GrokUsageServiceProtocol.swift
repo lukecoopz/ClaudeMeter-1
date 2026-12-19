@@ -7,6 +7,7 @@ protocol GrokUsageServiceProtocol: Sendable {
 enum GrokUsageError: LocalizedError, Sendable {
     case notSignedIn(GrokAuthError)
     case authenticationFailed
+    case invalidURL
     case invalidResponse
     case decodingFailed
     case httpError(statusCode: Int)
@@ -18,6 +19,8 @@ enum GrokUsageError: LocalizedError, Sendable {
             return authError.localizedDescription
         case .authenticationFailed:
             return "Grok authentication failed. Run `grok login` in Terminal."
+        case .invalidURL:
+            return "Invalid Grok usage endpoint URL."
         case .invalidResponse:
             return "Grok returned an invalid usage response."
         case .decodingFailed:

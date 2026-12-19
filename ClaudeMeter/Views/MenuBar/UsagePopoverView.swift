@@ -169,26 +169,8 @@ struct UsagePopoverView: View {
 
         if let grokUsage = appModel.grokUsageData {
             ScrollView {
-                VStack(spacing: 16) {
-                    UsageCardView(
-                        title: "Plan Usage",
-                        usageLimit: grokUsage.weeklyUsage,
-                        icon: "cpu",
-                        windowDuration: Constants.Pacing.weeklyWindow,
-                        barColor: grokBarColor
-                    )
-
-                    if let monthlyUsage = grokUsage.monthlyUsage {
-                        UsageCardView(
-                            title: "Monthly Allowance",
-                            usageLimit: monthlyUsage,
-                            icon: "creditcard",
-                            windowDuration: Constants.Pacing.monthlyWindow,
-                            barColor: grokBarColor
-                        )
-                    }
-                }
-                .padding()
+                GrokDashboardCardView(usage: grokUsage, barColor: grokBarColor)
+                    .padding()
             }
         } else if appModel.grokErrorMessage == nil {
             loadingState(text: "Loading Grok usage...")
