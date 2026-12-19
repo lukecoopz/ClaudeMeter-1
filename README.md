@@ -66,9 +66,9 @@ brew install lukecoopz/tap/claudemeter
 
 1. Download the latest release from [GitHub Releases](https://github.com/lukecoopz/ClaudeMeter-1/releases)
 2. Unzip and move `ClaudeMeter.app` to Applications
-3. Double-click to open
+3. Right-click `ClaudeMeter.app` and choose **Open** the first time
 
-The app is signed and notarized by Apple, so it will open without any security warnings.
+This fork build is not Apple-notarized, so macOS may warn on first launch.
 
 ## Usage
 
@@ -204,7 +204,7 @@ This application accesses Claude's web API using browser-based authentication me
 
 - Anthropic may block, restrict, or terminate access at any time
 - Your Claude account could be affected by using unofficial API clients
-- This app is signed and notarized by Apple
+- Fork builds are not signed or notarized by Apple
 - **Use at your own risk** - the developer assumes no liability for any consequences
 
 **Data storage:**
