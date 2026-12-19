@@ -14,7 +14,7 @@ import SwiftUI
 final class MenuBarManager {
     private let appModel: AppModel
     private var claudeStatusItem: NSStatusItem?
-    private var cursorStatusItem: NSStatusItem?
+    private var grokStatusItem: NSStatusItem?
     private var popover: NSPopover?
     private let iconCache = IconCache()
     private let iconRenderer = MenuBarIconRenderer()
@@ -26,7 +26,7 @@ final class MenuBarManager {
 
     func start() {
         setupClaudeStatusItem()
-        updateCursorStatusItemVisibility()
+        updateGrokStatusItemVisibility()
         createPopover()
         observeIconUpdates()
         observeOpenPopoverRequests()
@@ -41,7 +41,7 @@ final class MenuBarManager {
     /// Used in demo mode when state is pre-configured.
     func startWithoutBootstrap() {
         setupClaudeStatusItem()
-        updateCursorStatusItemVisibility()
+        updateGrokStatusItemVisibility()
         createPopover()
         observeIconUpdates()
         observeOpenPopoverRequests()
@@ -61,7 +61,7 @@ final class MenuBarManager {
         guard let button = claudeStatusItem?.button else { return }
 
         button.target = self
-        button.action = #selector(statusItemClicked(_:))
+        button.action = #selector(claudeStatusItemClicked(_:))
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         button.imagePosition = .imageOnly
         button.setAccessibilityLabel("Claude usage")
@@ -70,30 +70,30 @@ final class MenuBarManager {
         updateClaudeIcon()
     }
 
-    private func updateCursorStatusItemVisibility() {
+    private func updateGrokStatusItemVisibility() {
         if appModel.settings.isGrokUsageShown {
-            if cursorStatusItem == nil {
-                setupCursorStatusItem()
+            if grokStatusItem == nil {
+                setupGrokStatusItem()
             }
-            updateCursorIcon()
-        } else if let cursorStatusItem {
-            NSStatusBar.system.removeStatusItem(cursorStatusItem)
-            self.cursorStatusItem = nil
+            updateGrokIcon()
+        } else if let grokStatusItem {
+            NSStatusBar.system.removeStatusItem(grokStatusItem)
+            self.grokStatusItem = nil
         }
     }
 
-    private func setupCursorStatusItem() {
-        cursorStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        guard let button = cursorStatusItem?.button else { return }
+    private func setupGrokStatusItem() {
+        grokStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        guard let button = grokStatusItem?.button else { return }
 
         button.target = self
-        button.action = #selector(statusItemClicked(_:))
+        button.action = #selector(grokStatusItemClicked(_:))
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         button.imagePosition = .imageOnly
-        button.setAccessibilityLabel("Cursor usage")
-        button.toolTip = "Cursor / Grok Build usage"
+        button.setAccessibilityLabel("Grok usage")
+        button.toolTip = "Grok usage"
 
-        updateCursorIcon()
+        updateGrokIcon()
     }
 
     private func createPopover() {
@@ -117,7 +117,7 @@ final class MenuBarManager {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.showPopover(relativeTo: self?.claudeStatusItem?.button)
+                self?.showPopover(focus: .claude, relativeTo: self?.claudeStatusItem?.button)
             }
         }
     }
@@ -135,12 +135,13 @@ final class MenuBarManager {
             _ = appModel.settings.isGrokUsageShown
             _ = appModel.settings.grokBarFillColorHex
             _ = appModel.grokErrorMessage
+            _ = appModel.popoverFocus
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.updateCursorStatusItemVisibility()
+                self.updateGrokStatusItemVisibility()
                 self.updateClaudeIcon()
-                self.updateCursorIcon()
+                self.updateGrokIcon()
                 self.observeIconUpdates()
             }
         }
@@ -168,8 +169,8 @@ final class MenuBarManager {
         )
     }
 
-    private func updateCursorIcon() {
-        guard appModel.settings.isGrokUsageShown, let button = cursorStatusItem?.button else { return }
+    private func updateGrokIcon() {
+        guard appModel.settings.isGrokUsageShown, let button = grokStatusItem?.button else { return }
 
         let usage = appModel.grokUsageData?.monthlyUsage ?? appModel.grokUsageData?.weeklyUsage
         let percentage = clamped(usage?.percentage ?? 0)
@@ -179,7 +180,6 @@ final class MenuBarManager {
         let isStale = appModel.grokErrorMessage != nil
         let style = appModel.settings.iconStyle
 
-        // Cursor/Grok icon always uses the user-selected Grok fill as a tinted colored icon.
         let image = renderIcon(
             percentage: percentage,
             weeklyPercentage: weeklyPercentage,
@@ -264,21 +264,38 @@ final class MenuBarManager {
 
     // MARK: - Popover Control
 
-    @objc private func statusItemClicked(_ sender: NSStatusBarButton?) {
+    @objc private func claudeStatusItemClicked(_ sender: NSStatusBarButton?) {
+        togglePopover(focus: .claude, sender: sender ?? claudeStatusItem?.button)
+    }
+
+    @objc private func grokStatusItemClicked(_ sender: NSStatusBarButton?) {
+        togglePopover(focus: .grok, sender: sender ?? grokStatusItem?.button)
+    }
+
+    private func togglePopover(focus: UsagePopoverFocus, sender: NSView?) {
         guard let popover else { return }
-        if popover.isShown {
+        if popover.isShown, appModel.popoverFocus == focus {
             closePopover()
         } else {
-            showPopover(relativeTo: sender ?? claudeStatusItem?.button)
+            if popover.isShown {
+                closePopover()
+            }
+            showPopover(focus: focus, relativeTo: sender)
         }
     }
 
-    private func showPopover(relativeTo button: NSView?) {
+    private func showPopover(focus: UsagePopoverFocus, relativeTo button: NSView?) {
         guard let popover else { return }
-        let anchor = button ?? claudeStatusItem?.button ?? cursorStatusItem?.button
+        let anchor: NSView?
+        switch focus {
+        case .claude:
+            anchor = button ?? claudeStatusItem?.button
+        case .grok:
+            anchor = button ?? grokStatusItem?.button
+        }
         guard let anchor else { return }
-        guard !popover.isShown else { return }
 
+        appModel.popoverFocus = focus
         popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
         NSApp.activate(ignoringOtherApps: true)
     }

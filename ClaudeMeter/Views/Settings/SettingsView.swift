@@ -239,9 +239,9 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Show Cursor / Grok Usage")
+                    Text("Show Grok Usage")
                         .font(.subheadline)
-                    Text("Adds a second menu bar icon and popover meters from `grok login` / Cursor Build")
+                    Text("Adds a second menu bar icon and Grok-only popover from `grok login`")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -251,7 +251,7 @@ struct SettingsView: View {
 
                 Toggle("", isOn: $appModel.settings.isGrokUsageShown)
                     .labelsHidden()
-                    .accessibilityLabel("Show Cursor Grok usage")
+                    .accessibilityLabel("Show Grok usage")
             }
 
             HStack {

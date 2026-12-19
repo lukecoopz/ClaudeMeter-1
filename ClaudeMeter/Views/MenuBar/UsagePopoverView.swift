@@ -8,9 +8,10 @@
 import SwiftUI
 import AppKit
 
-/// Usage popover view with detailed metrics
+/// Usage popover view with detailed metrics for one provider at a time.
 struct UsagePopoverView: View {
     @Bindable var appModel: AppModel
+    let focus: UsagePopoverFocus
     let onRequestClose: (() -> Void)?
     @Environment(\.openSettings) private var openSettings
 
@@ -18,30 +19,49 @@ struct UsagePopoverView: View {
         Color(hex: appModel.settings.grokBarFillColorHex) ?? .white
     }
 
-    private var popoverHeight: CGFloat {
-        if appModel.settings.isGrokUsageShown {
-            return 620
+    private var title: String {
+        switch focus {
+        case .claude: return "Claude Usage"
+        case .grok: return "Grok Usage"
         }
-        return 460
+    }
+
+    private var popoverHeight: CGFloat {
+        switch focus {
+        case .claude:
+            return appModel.settings.isSonnetUsageShown ? 520 : 460
+        case .grok:
+            return 420
+        }
+    }
+
+    private var isRefreshingFocused: Bool {
+        switch focus {
+        case .claude: return appModel.isRefreshing
+        case .grok: return appModel.isRefreshingGrok
+        }
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            // Header
             HStack {
-                Text("Claude Usage")
+                Text(title)
                     .font(.title2)
                     .fontWeight(.bold)
 
                 Spacer()
 
-                // Refresh button
                 Button(action: {
                     Task {
-                        await appModel.refreshUsage(forceRefresh: true)
+                        switch focus {
+                        case .claude:
+                            await appModel.refreshUsage(forceRefresh: true)
+                        case .grok:
+                            await appModel.refreshGrokUsage()
+                        }
                     }
                 }) {
-                    if appModel.isRefreshing {
+                    if isRefreshingFocused {
                         ProgressView()
                             .controlSize(.small)
                     } else {
@@ -49,7 +69,7 @@ struct UsagePopoverView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .disabled(appModel.isRefreshing)
+                .disabled(isRefreshingFocused)
                 .help("Refresh usage data")
                 .keyboardShortcut("r", modifiers: .command)
             }
@@ -57,94 +77,15 @@ struct UsagePopoverView: View {
 
             Divider()
 
-            // Error banner
-            if let errorMessage = appModel.errorMessage {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundColor(.orange)
-                        Text(errorMessage)
-                            .font(.callout)
-                            .foregroundColor(.primary)
-
-                        Spacer()
-                    }
-
-                    HStack(spacing: 8) {
-                        // Retry button for recoverable errors
-                        Button("Retry") {
-                            Task {
-                                await appModel.refreshUsage(forceRefresh: true)
-                            }
-                        }
-                        .buttonStyle(.bordered)
-
-                        // Update Key button for authentication errors
-                        if errorMessage.contains("invalid") || errorMessage.contains("expired") || errorMessage.contains("authentication") {
-                            Button("Update Session Key") {
-                                openSettingsFront()
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
-                    }
-                }
-                .padding()
-                .background(Color.orange.opacity(0.1))
-
-                Divider()
-            }
-
-            // Content
-            if let usageData = appModel.usageData {
-                ScrollView {
-                    VStack(spacing: 16) {
-                        // Session usage card
-                        UsageCardView(
-                            title: "5-Hour Session",
-                            usageLimit: usageData.sessionUsage,
-                            icon: "gauge.with.dots.needle.67percent",
-                            windowDuration: Constants.Pacing.sessionWindow
-                        )
-
-                        // Weekly usage card
-                        UsageCardView(
-                            title: "Weekly Usage",
-                            usageLimit: usageData.weeklyUsage,
-                            icon: "calendar",
-                            windowDuration: Constants.Pacing.weeklyWindow
-                        )
-
-                        // Sonnet usage card (conditional rendering)
-                        if appModel.settings.isSonnetUsageShown, let sonnetUsage = usageData.sonnetUsage {
-                            UsageCardView(
-                                title: "Weekly Sonnet",
-                                usageLimit: sonnetUsage,
-                                icon: "sparkles",
-                                windowDuration: Constants.Pacing.weeklyWindow
-                            )
-                        }
-
-                        if appModel.settings.isGrokUsageShown {
-                            grokSection
-                        }
-                    }
-                    .padding()
-                }
-            } else {
-                // Loading state
-                VStack(spacing: 16) {
-                    ProgressView()
-                    Text("Loading usage data...")
-                        .font(.callout)
-                        .foregroundColor(.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding()
+            switch focus {
+            case .claude:
+                claudeContent
+            case .grok:
+                grokContent
             }
 
             Divider()
 
-            // Footer with settings button
             HStack {
                 Button("Settings") {
                     openSettingsFront()
@@ -167,67 +108,136 @@ struct UsagePopoverView: View {
         .frame(width: 320, height: popoverHeight)
         .background(Color(nsColor: .windowBackgroundColor))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Usage Dashboard")
+        .accessibilityLabel(title)
     }
 
     @ViewBuilder
-    private var grokSection: some View {
-        Divider()
-            .padding(.vertical, 4)
-
-        HStack {
-            Text("Cursor / Grok Usage")
-                .font(.headline)
-            Spacer()
-            if appModel.isRefreshingGrok {
-                ProgressView()
-                    .controlSize(.small)
+    private var claudeContent: some View {
+        if let errorMessage = appModel.errorMessage {
+            errorBanner(
+                message: errorMessage,
+                showsUpdateSessionKey: errorMessage.contains("invalid")
+                    || errorMessage.contains("expired")
+                    || errorMessage.contains("authentication")
+            ) {
+                Task { await appModel.refreshUsage(forceRefresh: true) }
             }
+            Divider()
         }
 
-        if let grokError = appModel.grokErrorMessage {
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundColor(.orange)
-                Text(grokError)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+        if let usageData = appModel.usageData {
+            ScrollView {
+                VStack(spacing: 16) {
+                    UsageCardView(
+                        title: "5-Hour Session",
+                        usageLimit: usageData.sessionUsage,
+                        icon: "gauge.with.dots.needle.67percent",
+                        windowDuration: Constants.Pacing.sessionWindow
+                    )
+
+                    UsageCardView(
+                        title: "Weekly Usage",
+                        usageLimit: usageData.weeklyUsage,
+                        icon: "calendar",
+                        windowDuration: Constants.Pacing.weeklyWindow
+                    )
+
+                    if appModel.settings.isSonnetUsageShown, let sonnetUsage = usageData.sonnetUsage {
+                        UsageCardView(
+                            title: "Weekly Sonnet",
+                            usageLimit: sonnetUsage,
+                            icon: "sparkles",
+                            windowDuration: Constants.Pacing.weeklyWindow
+                        )
+                    }
+                }
+                .padding()
             }
-            .padding(10)
-            .background(Color.orange.opacity(0.1))
-            .cornerRadius(8)
+        } else {
+            loadingState(text: "Loading usage data...")
+        }
+    }
+
+    @ViewBuilder
+    private var grokContent: some View {
+        if let grokError = appModel.grokErrorMessage {
+            errorBanner(message: grokError, showsUpdateSessionKey: false) {
+                Task { await appModel.refreshGrokUsage() }
+            }
+            Divider()
         }
 
         if let grokUsage = appModel.grokUsageData {
-            UsageCardView(
-                title: "Plan Usage",
-                usageLimit: grokUsage.weeklyUsage,
-                icon: "cpu",
-                windowDuration: Constants.Pacing.weeklyWindow,
-                barColor: grokBarColor
-            )
+            ScrollView {
+                VStack(spacing: 16) {
+                    UsageCardView(
+                        title: "Plan Usage",
+                        usageLimit: grokUsage.weeklyUsage,
+                        icon: "cpu",
+                        windowDuration: Constants.Pacing.weeklyWindow,
+                        barColor: grokBarColor
+                    )
 
-            if let monthlyUsage = grokUsage.monthlyUsage {
-                UsageCardView(
-                    title: "Monthly Allowance",
-                    usageLimit: monthlyUsage,
-                    icon: "creditcard",
-                    windowDuration: Constants.Pacing.monthlyWindow,
-                    barColor: grokBarColor
-                )
+                    if let monthlyUsage = grokUsage.monthlyUsage {
+                        UsageCardView(
+                            title: "Monthly Allowance",
+                            usageLimit: monthlyUsage,
+                            icon: "creditcard",
+                            windowDuration: Constants.Pacing.monthlyWindow,
+                            barColor: grokBarColor
+                        )
+                    }
+                }
+                .padding()
             }
         } else if appModel.grokErrorMessage == nil {
-            HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
-                Text("Loading Cursor / Grok usage...")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            loadingState(text: "Loading Grok usage...")
+        } else {
+            Spacer(minLength: 0)
         }
+    }
+
+    private func errorBanner(
+        message: String,
+        showsUpdateSessionKey: Bool,
+        retry: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundColor(.orange)
+                Text(message)
+                    .font(.callout)
+                    .foregroundColor(.primary)
+
+                Spacer()
+            }
+
+            HStack(spacing: 8) {
+                Button("Retry", action: retry)
+                    .buttonStyle(.bordered)
+
+                if showsUpdateSessionKey {
+                    Button("Update Session Key") {
+                        openSettingsFront()
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
+        }
+        .padding()
+        .background(Color.orange.opacity(0.1))
+    }
+
+    private func loadingState(text: String) -> some View {
+        VStack(spacing: 16) {
+            ProgressView()
+            Text(text)
+                .font(.callout)
+                .foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding()
     }
 
     private func openSettingsFront() {

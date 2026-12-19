@@ -25,6 +25,8 @@ final class AppModel {
     var isSetupComplete: Bool = false
     var isReady: Bool = false
     var isGrokSignedIn: Bool = false
+    /// Which provider popover content to show when a menu bar icon is clicked.
+    var popoverFocus: UsagePopoverFocus = .claude
 
     // MARK: - Dependencies
 
