@@ -2,12 +2,14 @@
 
 ![ClaudeMeter](docs/heading.png)
 
-Keep track of your Claude.ai plan usage at a glance.
+Keep track of your Claude.ai and Grok plan usage at a glance.
+
+This is the [lukecoopz/ClaudeMeter-1](https://github.com/lukecoopz/ClaudeMeter-1) fork. Install from the commands below.
 
 ## Features
 
-- **Real-time usage monitoring** - Track your 5-hour session, 7-day weekly, and Sonnet-specific usage limits
-- **Menu bar integration** - Clean, colour-coded usage indicator that lives in your macOS menu bar
+- **Real-time usage monitoring** - Track Claude 5-hour session, 7-day weekly, and Sonnet limits, plus Grok Models and Other Models
+- **Two menu bar icons** - Claude and Grok usage stay separate, with independent styles and colours
 - **Multiple icon styles** - Choose from 6 icon styles: Battery, Circular, Minimal, Segments, Dual Bar, or Gauge
 - **Pacing indicator** - Flame icon warns when you're using Claude faster than sustainable pace
 - **Smart notifications** - Configurable alerts at warning and critical thresholds (defaults: 75% and 90%)
@@ -68,7 +70,7 @@ brew install lukecoopz/tap/claudemeter
 2. Unzip and move `ClaudeMeter.app` to Applications
 3. Right-click `ClaudeMeter.app` and choose **Open** the first time
 
-This fork build is not Apple-notarized, so macOS may warn on first launch.
+This fork build is not Apple-notarized, so macOS may warn on first launch. If Homebrew's copy is blocked, right-click `/Applications/ClaudeMeter.app` and choose **Open**.
 
 ## Usage
 
@@ -118,7 +120,7 @@ Your Claude session key is stored in your browser cookies.
 ### Daily Use
 
 - Monitor your usage at a glance with the colour-coded menu bar icon
-- Click the icon to access detailed statistics and adjust settings
+- Click the Claude or Grok icon to see that provider's usage and settings
 - Receive automatic notifications when reaching warning or critical thresholds
 
 ### Integration with External Tools
@@ -180,13 +182,14 @@ Then configure Claude Code's `~/.claude/settings.json`:
 - macOS 14.0 (Sonoma) or later
 - Active Claude.ai account with a browser session or session key
 - For browser import, a supported browser signed in to [claude.ai](https://claude.ai)
+- For Grok usage, Grok Build signed in on this Mac (`grok login`)
 
 ## Building from Source
 
 ```bash
 # Clone the repository
-git clone https://github.com/eddmann/ClaudeMeter.git
-cd ClaudeMeter
+git clone https://github.com/lukecoopz/ClaudeMeter-1.git
+cd ClaudeMeter-1
 
 # Open in Xcode
 open ClaudeMeter.xcodeproj
