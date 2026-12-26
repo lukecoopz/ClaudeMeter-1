@@ -29,7 +29,11 @@ struct MenuBarIconRenderer {
             weeklyPercentage: weeklyPercentage
         )
 
-        let renderer = ImageRenderer(content: iconView)
+        return image(of: iconView, isColored: isColored)
+    }
+
+    func image(of view: some View, isColored: Bool) -> NSImage {
+        let renderer = ImageRenderer(content: view)
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2.0
 
         guard let nsImage = renderer.nsImage else {

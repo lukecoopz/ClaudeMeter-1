@@ -33,11 +33,26 @@ struct AppSettings: Codable, Equatable, Sendable {
     /// Hex RGB fill color for Grok usage bars (no `#`), default white
     var grokBarFillColorHex: String
 
+    /// Whether to show the Grok Bot weekly usage bar in the Grok popover
+    var isGrokBotUsageShown: Bool
+
+    /// Whether the Grok menu bar icon stacks Grok Bot usage as a third bar
+    var isGrokBotMenuBarShown: Bool
+
+    /// Hex RGB fill color for the Grok Bot usage bar (no `#`), default white
+    var grokBotBarFillColorHex: String
+
     /// Claude menu bar icon display style
     var iconStyle: IconStyle
 
     /// Whether the Claude menu bar icon is shown in color instead of monochrome.
     var isColoredIcon: Bool
+
+    /// Whether the Claude icon shows stacked bars with a percentage for each
+    var isSplitPercentageShown: Bool
+
+    /// Whether the Grok icon shows stacked bars with a percentage for each
+    var grokIsSplitPercentageShown: Bool
 
     /// Grok menu bar icon display style
     var grokIconStyle: IconStyle
@@ -54,8 +69,13 @@ struct AppSettings: Codable, Equatable, Sendable {
         isSonnetUsageShown: false,
         isGrokUsageShown: false,
         grokBarFillColorHex: "FFFFFF",
+        isGrokBotUsageShown: false,
+        isGrokBotMenuBarShown: false,
+        grokBotBarFillColorHex: "FFFFFF",
         iconStyle: .battery,
         isColoredIcon: true,
+        isSplitPercentageShown: false,
+        grokIsSplitPercentageShown: false,
         grokIconStyle: .battery,
         grokIsColoredIcon: true
     )
@@ -69,8 +89,13 @@ struct AppSettings: Codable, Equatable, Sendable {
         case isSonnetUsageShown = "show_sonnet_usage"
         case isGrokUsageShown = "show_grok_usage"
         case grokBarFillColorHex = "grok_bar_fill_color_hex"
+        case isGrokBotUsageShown = "show_grok_bot_usage"
+        case isGrokBotMenuBarShown = "show_grok_bot_in_menu_bar"
+        case grokBotBarFillColorHex = "grok_bot_bar_fill_color_hex"
         case iconStyle = "icon_style"
         case isColoredIcon = "is_colored_icon"
+        case isSplitPercentageShown = "show_split_percentage"
+        case grokIsSplitPercentageShown = "grok_show_split_percentage"
         case grokIconStyle = "grok_icon_style"
         case grokIsColoredIcon = "grok_is_colored_icon"
     }
@@ -89,8 +114,13 @@ extension AppSettings {
         isSonnetUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isSonnetUsageShown) ?? defaults.isSonnetUsageShown
         isGrokUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isGrokUsageShown) ?? defaults.isGrokUsageShown
         grokBarFillColorHex = try container.decodeIfPresent(String.self, forKey: .grokBarFillColorHex) ?? defaults.grokBarFillColorHex
+        isGrokBotUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isGrokBotUsageShown) ?? defaults.isGrokBotUsageShown
+        isGrokBotMenuBarShown = try container.decodeIfPresent(Bool.self, forKey: .isGrokBotMenuBarShown) ?? defaults.isGrokBotMenuBarShown
+        grokBotBarFillColorHex = try container.decodeIfPresent(String.self, forKey: .grokBotBarFillColorHex) ?? defaults.grokBotBarFillColorHex
         iconStyle = try container.decodeIfPresent(IconStyle.self, forKey: .iconStyle) ?? defaults.iconStyle
         isColoredIcon = try container.decodeIfPresent(Bool.self, forKey: .isColoredIcon) ?? defaults.isColoredIcon
+        isSplitPercentageShown = try container.decodeIfPresent(Bool.self, forKey: .isSplitPercentageShown) ?? defaults.isSplitPercentageShown
+        grokIsSplitPercentageShown = try container.decodeIfPresent(Bool.self, forKey: .grokIsSplitPercentageShown) ?? defaults.grokIsSplitPercentageShown
         // Fall back to the previous shared Claude style when older settings are loaded.
         grokIconStyle = try container.decodeIfPresent(IconStyle.self, forKey: .grokIconStyle) ?? iconStyle
         grokIsColoredIcon = try container.decodeIfPresent(Bool.self, forKey: .grokIsColoredIcon) ?? isColoredIcon

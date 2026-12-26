@@ -80,6 +80,70 @@ struct DualBarIcon: View {
     }
 }
 
+/// Stacked bars with one color each, showing either the top percentage or one per bar
+struct StackedBarIcon: View {
+    let percentages: [Double]     // Top to bottom, two or three
+    let colors: [Color]           // One per bar
+    let isLoading: Bool
+    let isStale: Bool
+    var showsEachPercentage = false
+
+    // Three rows have to fit the 22pt menu bar.
+    private var rowHeight: CGFloat { percentages.count > 2 ? 22.0 / 3 : 10 }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if isLoading {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(color(0))
+            } else if showsEachPercentage {
+                VStack(spacing: 0) {
+                    ForEach(percentages.indices, id: \.self) { index in
+                        HStack(spacing: 3) {
+                            bar(index)
+                            percentageText(index, size: percentages.count > 2 ? 8.5 : 9.5, weight: .bold)
+                                // Fits "100%"; trailing alignment lines up the % signs.
+                                .frame(width: 26, alignment: .trailing)
+                        }
+                        .frame(height: rowHeight)
+                    }
+                }
+            } else {
+                VStack(spacing: 2) {
+                    ForEach(percentages.indices, id: \.self) { bar($0) }
+                }
+
+                percentageText(0, size: 10, weight: .medium)
+            }
+
+            if isStale && !isLoading {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 8))
+                    .foregroundColor(.gray)
+            }
+        }
+        .frame(height: 22)
+        .padding(.horizontal, 4)
+    }
+
+    private func bar(_ index: Int) -> some View {
+        ProgressBar(percentage: percentages[index], color: color(index), isStale: isStale)
+            .frame(width: 32, height: 4)
+    }
+
+    private func percentageText(_ index: Int, size: CGFloat, weight: Font.Weight) -> some View {
+        Text("\(Int(percentages[index]))%")
+            .font(.system(size: size, weight: weight, design: .monospaced))
+            .foregroundColor(color(index))
+            .fixedSize()
+    }
+
+    private func color(_ index: Int) -> Color {
+        isStale ? .gray : colors[index]
+    }
+}
+
 /// Individual progress bar component
 private struct ProgressBar: View {
     let percentage: Double

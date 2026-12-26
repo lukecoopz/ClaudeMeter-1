@@ -169,7 +169,12 @@ struct UsagePopoverView: View {
 
         if let grokUsage = appModel.grokUsageData {
             ScrollView {
-                GrokDashboardCardView(usage: grokUsage, barColor: grokBarColor)
+                GrokDashboardCardView(
+                    usage: grokUsage,
+                    barColor: grokBarColor,
+                    botUsage: appModel.settings.isGrokBotUsageShown ? appModel.grokBotUsage : nil,
+                    botBarColor: Color(hex: appModel.settings.grokBotBarFillColorHex) ?? .white
+                )
                     .padding()
             }
         } else if appModel.grokErrorMessage == nil {
@@ -228,6 +233,8 @@ struct UsagePopoverView: View {
             keyWindow.orderOut(nil)
         }
         NSApp.activate(ignoringOtherApps: true)
+        appModel.settingsProvider = focus
+        appModel.settingsTabIndex = 0
         openSettings()
     }
 }

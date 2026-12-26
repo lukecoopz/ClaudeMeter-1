@@ -19,23 +19,17 @@ struct SettingsView: View {
     @State private var notificationError: String?
 
     @State private var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
-    @State private var generalProviderTab: GeneralProviderTab = .claude
-
-    private enum GeneralProviderTab: String, CaseIterable, Identifiable {
-        case claude = "Claude"
-        case grok = "Grok"
-
-        var id: String { rawValue }
-    }
-
     var body: some View {
-        TabView {
+        TabView(selection: $appModel.settingsTabIndex) {
             generalTab
                 .tabItem { Label("General", systemImage: "gearshape") }
+                .tag(0)
             notificationsTab
                 .tabItem { Label("Notifications", systemImage: "bell") }
+                .tag(1)
             aboutTab
                 .tabItem { Label("About", systemImage: "info.circle") }
+                .tag(2)
         }
         .frame(width: 500)
         .onAppear {
@@ -69,16 +63,15 @@ struct SettingsView: View {
             } else {
                 refreshIntervalSection
 
-                Picker("Provider", selection: $generalProviderTab) {
-                    ForEach(GeneralProviderTab.allCases) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
+                Picker("Provider", selection: $appModel.settingsProvider) {
+                    Text("Claude").tag(UsagePopoverFocus.claude)
+                    Text("Grok").tag(UsagePopoverFocus.grok)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .accessibilityLabel("General settings provider")
 
-                switch generalProviderTab {
+                switch appModel.settingsProvider {
                 case .claude:
                     sessionKeySection
                     sonnetUsageSection
@@ -86,7 +79,8 @@ struct SettingsView: View {
                         title: "Menu Bar Icon Style",
                         subtitle: "Choose how the Claude icon appears in the menu bar",
                         style: $appModel.settings.iconStyle,
-                        isColored: $appModel.settings.isColoredIcon
+                        isColored: $appModel.settings.isColoredIcon,
+                        showsSplit: $appModel.settings.isSplitPercentageShown
                     )
                 case .grok:
                     grokUsageSection
@@ -94,7 +88,8 @@ struct SettingsView: View {
                         title: "Menu Bar Icon Style",
                         subtitle: "Choose how the Grok icon appears in the menu bar",
                         style: $appModel.settings.grokIconStyle,
-                        isColored: $appModel.settings.grokIsColoredIcon
+                        isColored: $appModel.settings.grokIsColoredIcon,
+                        showsSplit: $appModel.settings.grokIsSplitPercentageShown
                     )
                 }
 
@@ -327,6 +322,52 @@ struct SettingsView: View {
                     .frame(width: 44)
                     .accessibilityLabel("Grok bar fill color")
                 }
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Show Grok Bot Usage")
+                            .font(.subheadline)
+                        Text("Adds a weekly Grok Bot bar to the Grok popover")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    Toggle("", isOn: $appModel.settings.isGrokBotUsageShown)
+                        .labelsHidden()
+                        .accessibilityLabel("Show Grok Bot usage")
+                }
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Show Grok Bot in Menu Bar")
+                            .font(.subheadline)
+                        Text("Stacks three bars in the Grok icon, replacing the icon style")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    Toggle("", isOn: $appModel.settings.isGrokBotMenuBarShown)
+                        .labelsHidden()
+                        .accessibilityLabel("Show Grok Bot usage in menu bar")
+                }
+
+                if appModel.settings.isGrokBotUsageShown || appModel.settings.isGrokBotMenuBarShown {
+                    HStack {
+                        Text("Grok Bot Bar Color")
+                            .font(.subheadline)
+
+                        Spacer()
+
+                        ColorPicker("", selection: grokBotBarColorBinding, supportsOpacity: false)
+                            .labelsHidden()
+                            .frame(width: 44)
+                            .accessibilityLabel("Grok Bot bar fill color")
+                    }
+                }
             }
         }
         .padding()
@@ -350,13 +391,25 @@ struct SettingsView: View {
         )
     }
 
+    private var grokBotBarColorBinding: Binding<Color> {
+        Binding(
+            get: {
+                Color(hex: appModel.settings.grokBotBarFillColorHex) ?? .white
+            },
+            set: { newColor in
+                appModel.settings.grokBotBarFillColorHex = newColor.hexRGBString() ?? "FFFFFF"
+            }
+        )
+    }
+
     // MARK: - Icon Style Section
 
     private func iconStyleSection(
         title: String,
         subtitle: String,
         style: Binding<IconStyle>,
-        isColored: Binding<Bool>
+        isColored: Binding<Bool>,
+        showsSplit: Binding<Bool>
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
@@ -381,6 +434,9 @@ struct SettingsView: View {
                 .help("Mono uses the standard system menu bar tint")
                 .accessibilityLabel("Icon color mode")
             }
+
+            Toggle("Show each percentage separately (replaces icon style)", isOn: showsSplit)
+                .font(.caption)
 
             IconStylePicker(
                 selection: style,

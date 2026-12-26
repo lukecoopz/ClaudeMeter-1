@@ -4,6 +4,8 @@ import SwiftUI
 struct GrokDashboardCardView: View {
     let usage: GrokUsageData
     let barColor: Color
+    var botUsage: UsageLimit?
+    var botBarColor: Color = .white
 
     private var renewsText: String {
         let formatter = DateFormatter()
@@ -42,15 +44,24 @@ struct GrokDashboardCardView: View {
                 percent: usage.grokModels.percentage,
                 label: "of Grok Models",
                 trailing: resetsUTCText,
-                showsTrailing: true
+                color: barColor
             )
 
             meterRow(
                 percent: usage.otherModels.percentage,
                 label: "of Other Models",
                 trailing: nil,
-                showsTrailing: false
+                color: barColor
             )
+
+            if let botUsage {
+                meterRow(
+                    percent: botUsage.percentage,
+                    label: "of Grok Bot weekly",
+                    trailing: "Resets \(botUsage.resetAt.formatted(.dateTime.month(.abbreviated).day()))",
+                    color: botBarColor
+                )
+            }
 
             Text("Monthly included usage")
                 .font(.caption)
@@ -65,7 +76,7 @@ struct GrokDashboardCardView: View {
         percent: Double,
         label: String,
         trailing: String?,
-        showsTrailing: Bool
+        color: Color
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
@@ -79,7 +90,7 @@ struct GrokDashboardCardView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
-                if showsTrailing, let trailing {
+                if let trailing {
                     Text(trailing)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -92,7 +103,7 @@ struct GrokDashboardCardView: View {
                     Capsule()
                         .fill(Color.primary.opacity(0.12))
                     Capsule()
-                        .fill(barColor)
+                        .fill(color)
                         .frame(width: geometry.size.width * min(max(percent, 0), 100) / 100)
                 }
             }
