@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Optional Grok Bot weekly usage bar in the Grok popover, with its own color, and an option to stack it in the menu bar icon
+
+- Option to show a separate percentage beside each bar in the Claude and Grok menu bar icons
+
+### Fixed
+
+- Settings opened from a popover now selects that provider (Claude or Grok)
+
 ## [1.5.0] - 2026-12-20
 
 ### Added

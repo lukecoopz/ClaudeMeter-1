@@ -67,4 +67,22 @@ final class SettingsRepositoryTests: XCTestCase {
 
         XCTAssertEqual(loaded, state)
     }
+
+    func test_grokBotSettingsDefaultWhenMissingAndRoundTrip() throws {
+        var settings = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        XCTAssertFalse(settings.isGrokBotUsageShown)
+        XCTAssertFalse(settings.isGrokBotMenuBarShown)
+        XCTAssertFalse(settings.isSplitPercentageShown)
+        XCTAssertFalse(settings.grokIsSplitPercentageShown)
+        XCTAssertEqual(settings.grokBotBarFillColorHex, "FFFFFF")
+
+        settings.isGrokBotUsageShown = true
+        settings.isGrokBotMenuBarShown = true
+        settings.isSplitPercentageShown = true
+        settings.grokIsSplitPercentageShown = true
+        settings.grokBotBarFillColorHex = "FF8800"
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+
+        XCTAssertEqual(decoded, settings)
+    }
 }

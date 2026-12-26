@@ -2,6 +2,7 @@ import Foundation
 
 protocol GrokUsageServiceProtocol: Sendable {
     func fetchUsage() async throws -> GrokUsageData
+    func fetchBotUsage() async throws -> UsageLimit
 }
 
 enum GrokUsageError: LocalizedError, Sendable {

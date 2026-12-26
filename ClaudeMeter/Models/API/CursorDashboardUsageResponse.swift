@@ -31,3 +31,10 @@ struct CursorDashboardUsageResponse: Decodable, Sendable {
         return Date(timeIntervalSince1970: millis / 1000)
     }
 }
+
+/// `POST api2.cursor.sh/aiserver.v1.DashboardService/GetSandUsageStatus` (Grok Bot weekly usage)
+struct GrokBotUsageResponse: Decodable, Sendable {
+    let usagePercent: Double?
+    let nextResetTimestampUtc: String?
+    let usesPooledEnterpriseAllowance: Bool?
+}

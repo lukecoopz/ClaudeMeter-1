@@ -7,6 +7,7 @@ import os
 actor GrokUsageService: GrokUsageServiceProtocol {
     private static let logger = Logger(subsystem: "com.claudemeter", category: "GrokUsageService")
     private static let dashboardUsageURL = "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage"
+    private static let botUsageURL = "https://api2.cursor.sh/aiserver.v1.DashboardService/GetSandUsageStatus"
     private static let billingBaseURL = "https://cli-chat-proxy.grok.com/v1/billing"
 
     private let authRepository: GrokAuthRepository
@@ -44,44 +45,7 @@ actor GrokUsageService: GrokUsageServiceProtocol {
     // MARK: - Cursor dashboard (Grok Models / Other Models)
 
     private func fetchViaCursorDashboard(token: String, planName: String?) async throws -> GrokUsageData {
-        guard let url = URL(string: Self.dashboardUsageURL) else {
-            throw GrokUsageError.invalidURL
-        }
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.httpBody = Data("{}".utf8)
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await session.data(for: request)
-        } catch {
-            throw GrokUsageError.networkUnavailable
-        }
-
-        guard let http = response as? HTTPURLResponse else {
-            throw GrokUsageError.invalidResponse
-        }
-        switch http.statusCode {
-        case 200...299:
-            break
-        case 401, 403:
-            throw GrokUsageError.authenticationFailed
-        default:
-            throw GrokUsageError.httpError(statusCode: http.statusCode)
-        }
-
-        let decoded: CursorDashboardUsageResponse
-        do {
-            decoded = try JSONDecoder().decode(CursorDashboardUsageResponse.self, from: data)
-        } catch {
-            Self.logger.error("Failed to decode Cursor dashboard usage: \(error.localizedDescription)")
-            throw GrokUsageError.decodingFailed
-        }
+        let decoded: CursorDashboardUsageResponse = try await postDashboard(Self.dashboardUsageURL, token: token)
 
         guard let planUsage = decoded.planUsage else {
             throw GrokUsageError.invalidResponse
@@ -102,6 +66,46 @@ actor GrokUsageService: GrokUsageServiceProtocol {
             totalPercentUsed: planUsage.totalPercentUsed,
             lastUpdated: Date()
         )
+    }
+
+    // MARK: - Grok Bot (weekly)
+
+    func fetchBotUsage() async throws -> UsageLimit {
+        let token: String
+        do {
+            token = try await authRepository.loadAccessToken()
+        } catch let error as GrokAuthError {
+            throw GrokUsageError.notSignedIn(error)
+        }
+
+        let response: GrokBotUsageResponse = try await postDashboard(Self.botUsageURL, token: token)
+
+        // Pooled enterprise seats have no personal weekly meter.
+        guard response.usesPooledEnterpriseAllowance != true,
+              let percent = response.usagePercent else {
+            throw GrokUsageError.invalidResponse
+        }
+
+        return UsageLimit(
+            utilization: max(0, percent),
+            resetAt: parseDate(response.nextResetTimestampUtc)
+                ?? Date().addingTimeInterval(Constants.Pacing.weeklyWindow)
+        )
+    }
+
+    private func postDashboard<T: Decodable>(_ urlString: String, token: String) async throws -> T {
+        guard let url = URL(string: urlString) else {
+            throw GrokUsageError.invalidURL
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = Data("{}".utf8)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        return try await send(request)
     }
 
     // MARK: - CLI (`grok usage --json`)
@@ -273,6 +277,10 @@ actor GrokUsageService: GrokUsageServiceProtocol {
         request.setValue(clientVersion, forHTTPHeaderField: "x-grok-client-version")
         request.setValue("grok-build", forHTTPHeaderField: "x-grok-client-surface")
 
+        return try await send(request)
+    }
+
+    private func send<T: Decodable>(_ request: URLRequest) async throws -> T {
         let data: Data
         let response: URLResponse
         do {
@@ -297,6 +305,7 @@ actor GrokUsageService: GrokUsageServiceProtocol {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
+            Self.logger.error("Failed to decode Grok usage: \(error.localizedDescription)")
             throw GrokUsageError.decodingFailed
         }
     }

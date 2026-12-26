@@ -17,6 +17,10 @@ final class AppModel {
 
     var usageData: UsageData?
     var grokUsageData: GrokUsageData?
+    var grokBotUsage: UsageLimit?
+    /// Settings selection, set by the popover so Settings opens on its provider.
+    var settingsProvider: UsagePopoverFocus = .claude
+    var settingsTabIndex = 0
     var isLoading: Bool = false
     var isRefreshing: Bool = false
     var isRefreshingGrok: Bool = false
@@ -158,6 +162,9 @@ final class AppModel {
         do {
             grokUsageData = try await grokUsageService.fetchUsage()
             isGrokSignedIn = true
+            if settings.isGrokBotUsageShown || settings.isGrokBotMenuBarShown {
+                grokBotUsage = try await grokUsageService.fetchBotUsage()
+            }
         } catch let error as GrokUsageError {
             grokErrorMessage = error.localizedDescription
             switch error {
@@ -267,7 +274,9 @@ final class AppModel {
             startRefreshLoop()
         }
 
-        if previous.isGrokUsageShown != settings.isGrokUsageShown {
+        if previous.isGrokUsageShown != settings.isGrokUsageShown
+            || previous.isGrokBotUsageShown != settings.isGrokBotUsageShown
+            || previous.isGrokBotMenuBarShown != settings.isGrokBotMenuBarShown {
             Task { await refreshGrokUsage() }
         }
     }

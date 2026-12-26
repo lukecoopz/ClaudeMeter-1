@@ -136,6 +136,11 @@ final class MenuBarManager {
             _ = appModel.settings.grokIsColoredIcon
             _ = appModel.settings.isGrokUsageShown
             _ = appModel.settings.grokBarFillColorHex
+            _ = appModel.grokBotUsage
+            _ = appModel.settings.isGrokBotMenuBarShown
+            _ = appModel.settings.isSplitPercentageShown
+            _ = appModel.settings.grokIsSplitPercentageShown
+            _ = appModel.settings.grokBotBarFillColorHex
             _ = appModel.grokErrorMessage
             _ = appModel.popoverFocus
         } onChange: { [weak self] in
@@ -160,6 +165,18 @@ final class MenuBarManager {
         let style = appModel.settings.iconStyle
         let isColored = appModel.settings.isColoredIcon
 
+        if appModel.settings.isSplitPercentageShown {
+            let icon = StackedBarIcon(
+                percentages: [percentage, weeklyPercentage],
+                colors: isColored ? [status.color, .purple] : [.black, .black],
+                isLoading: isLoading,
+                isStale: isStale,
+                showsEachPercentage: true
+            )
+            button.image = iconRenderer.image(of: icon, isColored: isColored)
+            return
+        }
+
         button.image = renderIcon(
             percentage: percentage,
             weeklyPercentage: weeklyPercentage,
@@ -182,6 +199,28 @@ final class MenuBarManager {
         let isStale = appModel.grokErrorMessage != nil
         let style = appModel.settings.grokIconStyle
         let isColored = appModel.settings.grokIsColoredIcon
+
+        let showsBot = appModel.settings.isGrokBotMenuBarShown
+        let showsSplit = appModel.settings.grokIsSplitPercentageShown
+        if showsBot || showsSplit {
+            // Draws its own colors: the single-color tint below would hide the bot color.
+            let grokColor = isColored ? Color(hex: appModel.settings.grokBarFillColorHex) ?? .white : .black
+            var percentages = [percentage, otherPercentage]
+            var colors = [grokColor, grokColor]
+            if showsBot {
+                percentages.append(clamped(appModel.grokBotUsage?.percentage ?? 0))
+                colors.append(isColored ? Color(hex: appModel.settings.grokBotBarFillColorHex) ?? .white : .black)
+            }
+            let icon = StackedBarIcon(
+                percentages: percentages,
+                colors: colors,
+                isLoading: isLoading,
+                isStale: isStale,
+                showsEachPercentage: showsSplit
+            )
+            button.image = iconRenderer.image(of: icon, isColored: isColored)
+            return
+        }
 
         let image = renderIcon(
             percentage: percentage,
