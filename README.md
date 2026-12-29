@@ -4,11 +4,13 @@
 
 Keep track of your Claude.ai and Grok plan usage at a glance.
 
-This is the [lukecoopz/ClaudeMeter-1](https://github.com/lukecoopz/ClaudeMeter-1) fork. Install from the commands below.
+<a href="https://buymeacoffee.com/lukecoopz"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="40" alt="Buy me a coffee"></a>
 
 ## Features
 
 - **Real-time usage monitoring** - Track Claude 5-hour session, 7-day weekly, and Sonnet limits, plus Grok Models and Other Models
+- **Grok Bot weekly usage** - Optional bar in the Grok popover with its own colour, which can also be stacked in the Grok menu bar icon
+- **Split percentages** - Optionally show a separate percentage beside each menu bar bar, for Claude and Grok independently
 - **Two menu bar icons** - Claude and Grok usage stay separate, with independent styles and colours
 - **Multiple icon styles** - Choose from 6 icon styles: Battery, Circular, Minimal, Segments, Dual Bar, or Gauge
 - **Pacing indicator** - Flame icon warns when you're using Claude faster than sustainable pace
@@ -31,6 +33,21 @@ When using Sonnet models, an additional indicator shows your Sonnet-specific usa
 
 <p align="center">
   <img src="docs/menubar-sonnet.png" width="300" alt="Menu bar - Sonnet usage">
+</p>
+
+With split percentages on, each bar gets its own figure. Here Grok (left, including Grok Bot) sits beside Claude (right):
+
+<p align="center">
+  <img src="docs/menubar-split.png" width="360" alt="Grok and Claude menu bar icons with a percentage beside each bar">
+</p>
+
+### Grok Usage
+
+The Grok popover shows your plan, Grok Models, Other Models and, if enabled, Grok Bot weekly usage. Turn these on under **Settings > General > Grok**.
+
+<p align="center">
+  <img src="docs/grok-usage.png" width="320" alt="Grok usage popover with Grok Models, Other Models and Grok Bot weekly bars">
+  <img src="docs/settings-grok.png" width="380" alt="Grok settings including Grok Bot and split percentage options">
 </p>
 
 ### Notifications
@@ -61,16 +78,35 @@ Configure your Claude session, refresh interval, icon style, and notification th
 ### Homebrew (Recommended)
 
 ```bash
-brew install lukecoopz/tap/claudemeter
+brew install --cask lukecoopz/tap/claudemeter
+```
+
+To update later:
+
+```bash
+brew update && brew upgrade --cask claudemeter
+```
+
+If you installed the original app from `eddmann/tap`, uninstall it first:
+
+```bash
+brew uninstall --cask claudemeter
 ```
 
 ### Manual Download
 
 1. Download the latest release from [GitHub Releases](https://github.com/lukecoopz/ClaudeMeter-1/releases)
 2. Unzip and move `ClaudeMeter.app` to Applications
-3. Right-click `ClaudeMeter.app` and choose **Open** the first time
+3. Open the app
 
-This fork build is not Apple-notarized, so macOS may warn on first launch. If Homebrew's copy is blocked, right-click `/Applications/ClaudeMeter.app` and choose **Open**.
+### First Open
+
+ClaudeMeter is not Apple-notarized, so macOS blocks it the first time (Homebrew or manual):
+
+1. Open `ClaudeMeter.app`, then dismiss the warning
+2. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**
+
+On macOS 14 you can instead right-click the app and choose **Open**.
 
 ## Usage
 
@@ -201,13 +237,14 @@ Requires Xcode 16.0 or later.
 
 ## Disclaimer
 
-**This is an unofficial tool** and is not affiliated with, endorsed by, or supported by Anthropic PBC.
+**This is an unofficial tool** and is not affiliated with, endorsed by, or supported by Anthropic PBC, xAI or Cursor.
 
 This application accesses Claude's web API using browser-based authentication methods. **This may violate Anthropic's Terms of Service.** By using ClaudeMeter, you acknowledge that:
 
 - Anthropic may block, restrict, or terminate access at any time
+- The Grok usage features also rely on undocumented endpoints that can change or stop working
 - Your Claude account could be affected by using unofficial API clients
-- Fork builds are not signed or notarized by Apple
+- Builds are not signed or notarized by Apple
 - **Use at your own risk** - the developer assumes no liability for any consequences
 
 **Data storage:**
@@ -215,7 +252,8 @@ This application accesses Claude's web API using browser-based authentication me
 - Session keys are stored securely in macOS Keychain (encrypted, device-local only)
 - Browser import reads local browser cookies to extract your Claude session, then stores only the session key in Keychain
 - Usage data is cached locally (unencrypted, contains usage percentages only)
-- No data is sent to third-party servers or collected by the developer
+- With Grok usage on, ClaudeMeter reads your `grok login` token from `~/.grok/auth.json` (and your plan name from Cursor's local settings, if installed) and sends the token to `api2.cursor.sh` or `cli-chat-proxy.grok.com` to fetch usage
+- No data is collected by the developer
 
 This software is provided "as is" under the MIT License, without warranty of any kind. **By downloading and using ClaudeMeter, you accept these terms.**
 
