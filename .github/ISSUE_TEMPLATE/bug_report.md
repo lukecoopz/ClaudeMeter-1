@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a problem with ClaudeMeter
+about: Report a problem with KiwiGauge
 title: ''
 labels: bug
 ---
@@ -20,7 +20,7 @@ labels: bug
 
 ## Environment
 
-- ClaudeMeter version:
+- KiwiGauge version:
 - macOS version:
 - Installed via: Homebrew / manual download / built from source
 - Affects: Claude / Grok / both

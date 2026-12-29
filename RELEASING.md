@@ -1,10 +1,10 @@
-# Releasing ClaudeMeter from this fork
+# Releasing KiwiGauge from this fork
 
 This fork publishes unsigned GitHub Releases. Apple Developer ID signing and notarization are not used.
 
 1. Update `CHANGELOG.md` with a new `## [x.y.z]` section at the top.
 2. Merge that change to `main`.
-3. Run **Actions → Release ClaudeMeter → Run workflow**.
+3. Run **Actions → Release KiwiGauge → Run workflow**.
 4. The workflow reads the changelog version, builds an ad-hoc signed app, publishes a GitHub Release, and updates the Homebrew cask.
 
 ## Secrets
@@ -16,7 +16,7 @@ No Apple Developer account or Apple secrets are required.
 ## Install
 
 ```bash
-brew install lukecoopz/tap/claudemeter
+brew install lukecoopz/tap/kiwigauge
 ```
 
 Because the app is not notarized, macOS may require **Right-click → Open** on first launch.

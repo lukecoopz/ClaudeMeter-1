@@ -1,6 +1,4 @@
-# ClaudeMeter
-
-![ClaudeMeter](docs/heading.png)
+# KiwiGauge
 
 Keep track of your Claude.ai and Grok plan usage at a glance.
 
@@ -52,7 +50,7 @@ The Grok popover shows your plan, Grok Models, Other Models and, if enabled, Gro
 
 ### Notifications
 
-ClaudeMeter sends native macOS notifications when you reach warning or critical thresholds:
+KiwiGauge sends native macOS notifications when you reach warning or critical thresholds:
 
 <p align="center">
   <img src="docs/notifications.png" width="450" alt="Usage notifications">
@@ -78,32 +76,36 @@ Configure your Claude session, refresh interval, icon style, and notification th
 ### Homebrew (Recommended)
 
 ```bash
-brew install --cask lukecoopz/tap/claudemeter
+brew install --cask lukecoopz/tap/kiwigauge
 ```
 
 To update later:
 
 ```bash
-brew update && brew upgrade --cask claudemeter
+brew update && brew upgrade --cask kiwigauge
 ```
 
-If you installed the original app from `eddmann/tap`, uninstall it first:
+### Coming from ClaudeMeter
+
+KiwiGauge is the new name of ClaudeMeter. It installs as a new app, so remove the old one, then set up your session key and settings again:
 
 ```bash
-brew uninstall --cask claudemeter
+brew uninstall --cask --zap claudemeter
 ```
+
+Scripts that read `~/.claudemeter/usage.json` need to read `~/.kiwigauge/usage.json` instead.
 
 ### Manual Download
 
-1. Download the latest release from [GitHub Releases](https://github.com/lukecoopz/ClaudeMeter-1/releases)
-2. Unzip and move `ClaudeMeter.app` to Applications
+1. Download the latest release from [GitHub Releases](https://github.com/lukecoopz/KiwiGauge/releases)
+2. Unzip and move `KiwiGauge.app` to Applications
 3. Open the app
 
 ### First Open
 
-ClaudeMeter is not Apple-notarized, so macOS blocks it the first time (Homebrew or manual):
+KiwiGauge is not Apple-notarized, so macOS blocks it the first time (Homebrew or manual):
 
-1. Open `ClaudeMeter.app`, then dismiss the warning
+1. Open `KiwiGauge.app`, then dismiss the warning
 2. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**
 
 On macOS 14 you can instead right-click the app and choose **Open**.
@@ -112,18 +114,18 @@ On macOS 14 you can instead right-click the app and choose **Open**.
 
 ### First Launch
 
-1. ClaudeMeter appears in your menu bar as a gauge icon
+1. KiwiGauge appears in your menu bar as a gauge icon
 2. The setup wizard will guide you through initial configuration
 3. Import from a browser signed in to [claude.ai](https://claude.ai), or paste your session manually
 4. The app validates your session and begins monitoring usage
 
 ### Claude Session Setup
 
-ClaudeMeter can import your existing Claude session from local browser cookies. Sign in to [claude.ai](https://claude.ai) in a supported browser, then choose **Import from Browser** in the setup wizard or Settings.
+KiwiGauge can import your existing Claude session from local browser cookies. Sign in to [claude.ai](https://claude.ai) in a supported browser, then choose **Import from Browser** in the setup wizard or Settings.
 
-Chrome, Arc, Brave, Edge, and other Chromium browsers may ask for browser Safe Storage Keychain access so ClaudeMeter can decrypt cookies. Safari cookies are protected by macOS and may require Full Disk Access.
+Chrome, Arc, Brave, Edge, and other Chromium browsers may ask for browser Safe Storage Keychain access so KiwiGauge can decrypt cookies. Safari cookies are protected by macOS and may require Full Disk Access.
 
-If browser import is unavailable, paste your session manually. ClaudeMeter accepts either a raw `sk-ant-...` session key or a Cookie header containing `sessionKey=...`.
+If browser import is unavailable, paste your session manually. KiwiGauge accepts either a raw `sk-ant-...` session key or a Cookie header containing `sessionKey=...`.
 
 #### Manual Session Setup
 
@@ -161,7 +163,7 @@ Your Claude session key is stored in your browser cookies.
 
 ### Integration with External Tools
 
-ClaudeMeter exports usage data to `~/.claudemeter/usage.json` for use with external tools like Claude Code statusline scripts, shell prompts, or custom dashboards.
+KiwiGauge exports usage data to `~/.kiwigauge/usage.json` for use with external tools like Claude Code statusline scripts, shell prompts, or custom dashboards.
 
 **JSON format:**
 
@@ -189,7 +191,7 @@ Create `~/.claude/statusline.sh`:
 
 ```bash
 #!/bin/bash
-usage=$(jq -r '.session_usage.utilization' ~/.claudemeter/usage.json 2>/dev/null)
+usage=$(jq -r '.session_usage.utilization' ~/.kiwigauge/usage.json 2>/dev/null)
 
 if [ -z "$usage" ] || [ "$usage" = "null" ]; then
   echo "Usage: ~"
@@ -224,11 +226,11 @@ Then configure Claude Code's `~/.claude/settings.json`:
 
 ```bash
 # Clone the repository
-git clone https://github.com/lukecoopz/ClaudeMeter-1.git
-cd ClaudeMeter-1
+git clone https://github.com/lukecoopz/KiwiGauge.git
+cd KiwiGauge
 
 # Open in Xcode
-open ClaudeMeter.xcodeproj
+open KiwiGauge.xcodeproj
 
 # Build and run (⌘R)
 ```
@@ -239,7 +241,7 @@ Requires Xcode 16.0 or later.
 
 **This is an unofficial tool** and is not affiliated with, endorsed by, or supported by Anthropic PBC, xAI or Cursor.
 
-This application accesses Claude's web API using browser-based authentication methods. **This may violate Anthropic's Terms of Service.** By using ClaudeMeter, you acknowledge that:
+This application accesses Claude's web API using browser-based authentication methods. **This may violate Anthropic's Terms of Service.** By using KiwiGauge, you acknowledge that:
 
 - Anthropic may block, restrict, or terminate access at any time
 - The Grok usage features also rely on undocumented endpoints that can change or stop working
@@ -252,10 +254,10 @@ This application accesses Claude's web API using browser-based authentication me
 - Session keys are stored securely in macOS Keychain (encrypted, device-local only)
 - Browser import reads local browser cookies to extract your Claude session, then stores only the session key in Keychain
 - Usage data is cached locally (unencrypted, contains usage percentages only)
-- With Grok usage on, ClaudeMeter reads your `grok login` token from `~/.grok/auth.json` (and your plan name from Cursor's local settings, if installed) and sends the token to `api2.cursor.sh` or `cli-chat-proxy.grok.com` to fetch usage
+- With Grok usage on, KiwiGauge reads your `grok login` token from `~/.grok/auth.json` (and your plan name from Cursor's local settings, if installed) and sends the token to `api2.cursor.sh` or `cli-chat-proxy.grok.com` to fetch usage
 - No data is collected by the developer
 
-This software is provided "as is" under the MIT License, without warranty of any kind. **By downloading and using ClaudeMeter, you accept these terms.**
+This software is provided "as is" under the MIT License, without warranty of any kind. **By downloading and using KiwiGauge, you accept these terms.**
 
 ## License
 
