@@ -697,17 +697,17 @@ struct SettingsView: View {
 
             // Copyright
             VStack(spacing: 4) {
-                Text("© 2025 Edd Mann")
+                Text("© 2026 Luke Cooper · © 2025 Edd Mann")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                Text("Monitor your Claude.ai usage limits")
+                Text("Monitor your Claude.ai and Grok usage limits")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             // Project Link
-            Link(destination: URL(string: "https://github.com/eddmann/ClaudeMeter")!) {
+            Link(destination: URL(string: "https://github.com/lukecoopz/ClaudeMeter-1")!) {
                 HStack {
                     Image(systemName: "link.circle.fill")
                     Text("View Project on GitHub")
