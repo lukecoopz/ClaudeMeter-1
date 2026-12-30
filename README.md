@@ -72,7 +72,7 @@ Configure your Claude session, refresh interval, icon style, and notification th
 ### Setup Wizard
 
 <p align="center">
-  <img src="docs/setup-wizard.png" width="600" alt="First-time setup wizard">
+  <img src="docs/setup-wizard.png" width="370" alt="First-time setup wizard">
 </p>
 
 ## Installation
@@ -119,7 +119,7 @@ On macOS 14 you can instead right-click the app and choose **Open**.
 ### First Launch
 
 1. KiwiGauge appears in your menu bar as a gauge icon
-2. The setup wizard will guide you through initial configuration
+2. The setup wizard will guide you through initial configuration. Only use Grok? Choose **I only use Grok** to skip Claude setup
 3. Import from a browser signed in to [claude.ai](https://claude.ai), or paste your session manually
 4. The app validates your session and begins monitoring usage
 

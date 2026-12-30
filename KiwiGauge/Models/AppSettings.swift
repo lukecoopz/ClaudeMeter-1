@@ -33,6 +33,12 @@ struct AppSettings: Codable, Equatable, Sendable {
     /// Hex RGB fill color for Grok usage bars (no `#`), default white
     var grokBarFillColorHex: String
 
+    /// Whether to show the Claude menu bar icon
+    var isClaudeUsageShown: Bool
+
+    /// The Claude icon stays visible while Grok is off, so the app is never left without an icon
+    var isClaudeIconShown: Bool { isClaudeUsageShown || !isGrokUsageShown }
+
     /// Whether to show the Grok Bot weekly usage bar in the Grok popover
     var isGrokBotUsageShown: Bool
 
@@ -69,6 +75,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         isSonnetUsageShown: false,
         isGrokUsageShown: false,
         grokBarFillColorHex: "FFFFFF",
+        isClaudeUsageShown: true,
         isGrokBotUsageShown: false,
         isGrokBotMenuBarShown: false,
         grokBotBarFillColorHex: "FFFFFF",
@@ -89,6 +96,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         case isSonnetUsageShown = "show_sonnet_usage"
         case isGrokUsageShown = "show_grok_usage"
         case grokBarFillColorHex = "grok_bar_fill_color_hex"
+        case isClaudeUsageShown = "show_claude_usage"
         case isGrokBotUsageShown = "show_grok_bot_usage"
         case isGrokBotMenuBarShown = "show_grok_bot_in_menu_bar"
         case grokBotBarFillColorHex = "grok_bot_bar_fill_color_hex"
@@ -114,6 +122,7 @@ extension AppSettings {
         isSonnetUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isSonnetUsageShown) ?? defaults.isSonnetUsageShown
         isGrokUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isGrokUsageShown) ?? defaults.isGrokUsageShown
         grokBarFillColorHex = try container.decodeIfPresent(String.self, forKey: .grokBarFillColorHex) ?? defaults.grokBarFillColorHex
+        isClaudeUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isClaudeUsageShown) ?? defaults.isClaudeUsageShown
         isGrokBotUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isGrokBotUsageShown) ?? defaults.isGrokBotUsageShown
         isGrokBotMenuBarShown = try container.decodeIfPresent(Bool.self, forKey: .isGrokBotMenuBarShown) ?? defaults.isGrokBotMenuBarShown
         grokBotBarFillColorHex = try container.decodeIfPresent(String.self, forKey: .grokBotBarFillColorHex) ?? defaults.grokBotBarFillColorHex

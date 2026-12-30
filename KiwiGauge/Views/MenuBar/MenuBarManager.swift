@@ -25,7 +25,7 @@ final class MenuBarManager {
     }
 
     func start() {
-        setupClaudeStatusItem()
+        updateClaudeStatusItemVisibility()
         updateGrokStatusItemVisibility()
         createPopover()
         observeIconUpdates()
@@ -40,7 +40,7 @@ final class MenuBarManager {
     /// Starts the menu bar without calling bootstrap.
     /// Used in demo mode when state is pre-configured.
     func startWithoutBootstrap() {
-        setupClaudeStatusItem()
+        updateClaudeStatusItemVisibility()
         updateGrokStatusItemVisibility()
         createPopover()
         observeIconUpdates()
@@ -68,6 +68,17 @@ final class MenuBarManager {
         button.toolTip = "Claude usage"
 
         updateClaudeIcon()
+    }
+
+    private func updateClaudeStatusItemVisibility() {
+        if appModel.settings.isClaudeIconShown {
+            if claudeStatusItem == nil {
+                setupClaudeStatusItem()
+            }
+        } else if let claudeStatusItem {
+            NSStatusBar.system.removeStatusItem(claudeStatusItem)
+            self.claudeStatusItem = nil
+        }
     }
 
     private func updateGrokStatusItemVisibility() {
@@ -135,6 +146,7 @@ final class MenuBarManager {
             _ = appModel.settings.grokIconStyle
             _ = appModel.settings.grokIsColoredIcon
             _ = appModel.settings.isGrokUsageShown
+            _ = appModel.settings.isClaudeUsageShown
             _ = appModel.settings.grokBarFillColorHex
             _ = appModel.grokBotUsage
             _ = appModel.settings.isGrokBotMenuBarShown
@@ -146,6 +158,7 @@ final class MenuBarManager {
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                self.updateClaudeStatusItemVisibility()
                 self.updateGrokStatusItemVisibility()
                 self.updateClaudeIcon()
                 self.updateGrokIcon()

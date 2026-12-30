@@ -3,6 +3,7 @@ import AppKit
 
 struct SetupWizardView: View {
     @Bindable var appModel: AppModel
+    var onRequestClose: () -> Void = {}
 
     @State private var sessionKeyInput: String = ""
     @State private var isValidating: Bool = false
@@ -29,7 +30,7 @@ struct SetupWizardView: View {
                     .font(.title)
                     .fontWeight(.bold)
 
-                Text("Monitor your Claude.ai plan usage in real-time")
+                Text("Monitor your Claude.ai and Grok usage in real-time")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             }
@@ -147,11 +148,20 @@ struct SetupWizardView: View {
                 .disabled(!isFormatValid || isBusy)
                 .accessibilityLabel(isValidating ? "Validating session key" : "Continue with manual setup")
                 .accessibilityHint("Validates your session key and completes setup")
+
+                Button("I only use Grok") {
+                    // Close first: the Claude icon the popover hangs from is about to go.
+                    onRequestClose()
+                    appModel.useGrokOnly()
+                }
+                .buttonStyle(.link)
+                .disabled(isBusy)
+                .accessibilityHint("Skips Claude setup and shows only the Grok menu bar icon")
             }
             .padding(.horizontal, 32)
             .padding(.bottom, 32)
         }
-        .frame(width: 370, height: 460)
+        .frame(width: 370, height: 490)
         .background(Color(nsColor: .windowBackgroundColor))
     }
     // MARK: - Validation
