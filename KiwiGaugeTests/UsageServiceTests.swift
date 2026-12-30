@@ -98,9 +98,9 @@ final class UsageServiceTests: XCTestCase {
         let cachedData = await cacheRepository.cachedData
         let requestCount = await networkService.requestCount
 
-        XCTAssertEqual(usageData.sessionUsage.utilization, expectedSessionPercentage)
+        XCTAssertEqual(usageData.sessionUsage?.utilization, expectedSessionPercentage)
         XCTAssertEqual(usageData.weeklyUsage.utilization, expectedWeeklyPercentage)
-        XCTAssertEqual(cachedData?.sessionUsage.utilization, expectedSessionPercentage)
+        XCTAssertEqual(cachedData?.sessionUsage?.utilization, expectedSessionPercentage)
         XCTAssertEqual(cachedData?.weeklyUsage.utilization, expectedWeeklyPercentage)
         XCTAssertEqual(requestCount, 1)
     }
@@ -175,9 +175,9 @@ final class UsageServiceTests: XCTestCase {
 
         let usageData = try await service.fetchUsage(forceRefresh: true)
 
-        XCTAssertEqual(usageData.sessionUsage.utilization, TestConstants.sessionPercentage)
+        XCTAssertEqual(usageData.sessionUsage?.utilization, TestConstants.sessionPercentage)
         XCTAssertEqual(usageData.weeklyUsage.utilization, TestConstants.weeklyPercentage)
-        assertDate(usageData.sessionUsage.resetAt, equalsIso8601String: TestConstants.sessionResetDateString)
+        assertDate(try XCTUnwrap(usageData.sessionUsage).resetAt, equalsIso8601String: TestConstants.sessionResetDateString)
         assertDate(usageData.weeklyUsage.resetAt, equalsIso8601String: TestConstants.weeklyResetDateString)
     }
 
@@ -214,10 +214,11 @@ final class UsageServiceTests: XCTestCase {
 
         let usageData = try await service.fetchUsage(forceRefresh: true)
 
-        XCTAssertEqual(usageData.sessionUsage.utilization, 0)
-        XCTAssertGreaterThan(usageData.sessionUsage.resetAt.timeIntervalSinceNow, 0)
+        XCTAssertEqual(usageData.sessionUsage?.utilization, 0)
+        let sessionUsage = try XCTUnwrap(usageData.sessionUsage)
+        XCTAssertGreaterThan(sessionUsage.resetAt.timeIntervalSinceNow, 0)
         XCTAssertLessThanOrEqual(
-            usageData.sessionUsage.resetAt.timeIntervalSinceNow,
+            sessionUsage.resetAt.timeIntervalSinceNow,
             Constants.Pacing.sessionWindow + 5
         )
     }
@@ -299,16 +300,90 @@ final class UsageServiceTests: XCTestCase {
 
         let usageData = try await service.fetchUsage(forceRefresh: true)
 
-        XCTAssertEqual(usageData.sonnetUsage?.utilization, TestConstants.sonnetPercentage)
-        if let resetAt = usageData.sonnetUsage?.resetAt {
-            assertDate(resetAt, equalsIso8601String: TestConstants.sonnetResetDateString)
-        } else {
-            XCTFail("Expected sonnet usage reset date")
+        let sonnet = try XCTUnwrap(usageData.scopedUsage.first)
+        XCTAssertEqual(sonnet.name, "Sonnet")
+        XCTAssertEqual(sonnet.limit.utilization, TestConstants.sonnetPercentage)
+        assertDate(sonnet.limit.resetAt, equalsIso8601String: TestConstants.sonnetResetDateString)
+    }
+
+    func test_usageFetch_withoutFiveHourLimit_showsWeeklyUsageOnly() async throws {
+        // Trimmed from a real claude.ai response for a Max account with no 5-hour limit
+        let responseData = Data("""
+        {
+          "five_hour": null,
+          "seven_day": {
+            "utilization": 4.0,
+            "resets_at": "2026-11-05T01:00:00.343133+00:00",
+            "limit_dollars": null,
+            "used_dollars": null,
+            "remaining_dollars": null,
+            "locked_reason": null
+          },
+          "seven_day_sonnet": null,
+          "seven_day_opus": null,
+          "limits": [
+            {
+              "kind": "weekly_all",
+              "group": "weekly",
+              "percent": 4,
+              "severity": "normal",
+              "resets_at": "2026-11-05T01:00:00.343133+00:00",
+              "scope": null,
+              "is_active": true
+            }
+          ]
         }
+        """.utf8)
+
+        let usageData = try await fetchUsage(responseData: responseData)
+
+        XCTAssertNil(usageData.sessionUsage)
+        XCTAssertEqual(usageData.weeklyUsage.utilization, 4)
+        assertDate(usageData.weeklyUsage.resetAt, equalsIso8601String: "2026-11-05T01:00:00.343Z")
+        XCTAssertEqual(usageData.primaryUsage, usageData.weeklyUsage)
+        XCTAssertEqual(usageData.primaryLimitName, "weekly limit")
+    }
+
+    func test_usageFetch_withResetAtWithoutFractionalSeconds_parsesDate() async throws {
+        let responseData = try makeUsageResponseData(
+            sessionUtilization: TestConstants.sessionPercentage,
+            weeklyUtilization: TestConstants.weeklyPercentage,
+            sessionResetAt: "2026-11-04T20:00:00+00:00",
+            weeklyResetAt: "2026-11-05T01:00:00+00:00",
+            sonnetUtilization: nil,
+            sonnetResetAt: nil
+        )
+
+        let usageData = try await fetchUsage(responseData: responseData)
+
+        assertDate(try XCTUnwrap(usageData.sessionUsage).resetAt, equalsIso8601String: "2026-11-04T20:00:00.000Z")
+        assertDate(usageData.weeklyUsage.resetAt, equalsIso8601String: "2026-11-05T01:00:00.000Z")
+        XCTAssertEqual(usageData.primaryLimitName, "5-hour session")
     }
 }
 
 // MARK: - Helpers
+
+private func fetchUsage(responseData: Data) async throws -> UsageData {
+    let keychainRepository = KeychainRepositoryFake()
+    let settingsRepository = SettingsRepositoryFake()
+    let service = UsageService(
+        networkService: NetworkServiceStub(responseData: responseData),
+        cacheRepository: CacheRepositoryFake(),
+        keychainRepository: keychainRepository,
+        settingsRepository: settingsRepository
+    )
+
+    try await keychainRepository.save(
+        sessionKey: TestConstants.sessionKeyValue,
+        account: "default"
+    )
+    var settings = AppSettings.default
+    settings.cachedOrganizationId = UUID(uuidString: TestConstants.organizationUUIDString)
+    try await settingsRepository.save(settings)
+
+    return try await service.fetchUsage(forceRefresh: true)
+}
 
 private func makeUsageResponseData(
     sessionUtilization: Double,
@@ -340,27 +415,4 @@ private func makeUsageResponseData(
     return try JSONEncoder().encode(response)
 }
 
-private func makeUsageData(percentage: Double) -> UsageData {
-    let resetDate = Date().addingTimeInterval(TestConstants.oneHourInterval)
-    let sessionUsage = UsageLimit(utilization: percentage, resetAt: resetDate)
-    let weeklyUsage = UsageLimit(utilization: TestConstants.weeklyPercentage, resetAt: resetDate)
 
-    return UsageData(
-        sessionUsage: sessionUsage,
-        weeklyUsage: weeklyUsage,
-        sonnetUsage: nil,
-        lastUpdated: Date()
-    )
-}
-
-private func assertDate(_ date: Date, equalsIso8601String isoString: String) {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-
-    guard let expectedDate = formatter.date(from: isoString) else {
-        XCTFail("Invalid ISO8601 test date: \(isoString)")
-        return
-    }
-
-    XCTAssertEqual(date.timeIntervalSince1970, expectedDate.timeIntervalSince1970, accuracy: 0.001)
-}

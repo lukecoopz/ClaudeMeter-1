@@ -170,9 +170,10 @@ final class MenuBarManager {
     private func updateClaudeIcon() {
         guard let button = claudeStatusItem?.button else { return }
 
-        let percentage = clamped(appModel.usageData?.sessionUsage.percentage ?? 0)
+        let percentage = clamped(appModel.usageData?.primaryUsage.percentage ?? 0)
         let weeklyPercentage = clamped(appModel.usageData?.weeklyUsage.percentage ?? 0)
         let status = appModel.usageData?.primaryStatus ?? .safe
+        let hasSessionLimit = appModel.usageData.map { $0.sessionUsage != nil } ?? true
         let isStale = appModel.usageData?.isStale ?? false
         let isLoading = appModel.isLoading
         let style = appModel.settings.iconStyle
@@ -180,8 +181,10 @@ final class MenuBarManager {
 
         if appModel.settings.isSplitPercentageShown {
             let icon = StackedBarIcon(
-                percentages: [percentage, weeklyPercentage],
-                colors: isColored ? [status.color, .purple] : [.black, .black],
+                percentages: hasSessionLimit ? [percentage, weeklyPercentage] : [weeklyPercentage],
+                colors: isColored
+                    ? (hasSessionLimit ? [status.color, .purple] : [status.color])
+                    : [.black, .black],
                 isLoading: isLoading,
                 isStale: isStale,
                 showsEachPercentage: true
@@ -197,7 +200,8 @@ final class MenuBarManager {
             isLoading: isLoading,
             isStale: isStale,
             style: style,
-            isColored: isColored
+            isColored: isColored,
+            hasSessionLimit: hasSessionLimit
         )
     }
 
@@ -261,7 +265,8 @@ final class MenuBarManager {
         isLoading: Bool,
         isStale: Bool,
         style: IconStyle,
-        isColored: Bool
+        isColored: Bool,
+        hasSessionLimit: Bool = true
     ) -> NSImage {
         if let cachedImage = iconCache.get(
             percentage: percentage,
@@ -270,6 +275,7 @@ final class MenuBarManager {
             isStale: isStale,
             iconStyle: style,
             weeklyPercentage: weeklyPercentage,
+            hasSessionLimit: hasSessionLimit,
             isColored: isColored
         ) {
             return cachedImage
@@ -282,6 +288,7 @@ final class MenuBarManager {
             isStale: isStale,
             iconStyle: style,
             weeklyPercentage: weeklyPercentage,
+            hasSessionLimit: hasSessionLimit,
             isColored: isColored
         )
 
@@ -293,6 +300,7 @@ final class MenuBarManager {
             isStale: isStale,
             iconStyle: style,
             weeklyPercentage: weeklyPercentage,
+            hasSessionLimit: hasSessionLimit,
             isColored: isColored
         )
 
