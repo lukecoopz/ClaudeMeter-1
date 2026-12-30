@@ -306,6 +306,20 @@ struct SettingsView: View {
                             .accessibilityLabel("Show \(name) usage")
                     }
                 }
+
+                Divider()
+
+                Picker("Show in Menu Bar", selection: $appModel.settings.menuBarScopedModel) {
+                    Text("None").tag(String?.none)
+                    ForEach(names, id: \.self) { name in
+                        Text(name).tag(String?.some(name))
+                    }
+                }
+                .font(.callout)
+
+                Text("Adds that model as an extra bar, replacing the icon style")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding()

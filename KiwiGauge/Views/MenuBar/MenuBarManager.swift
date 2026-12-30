@@ -151,6 +151,7 @@ final class MenuBarManager {
             _ = appModel.grokBotUsage
             _ = appModel.settings.isGrokBotMenuBarShown
             _ = appModel.settings.isSplitPercentageShown
+            _ = appModel.settings.menuBarScopedModel
             _ = appModel.settings.grokIsSplitPercentageShown
             _ = appModel.settings.grokBotBarFillColorHex
             _ = appModel.grokErrorMessage
@@ -179,15 +180,22 @@ final class MenuBarManager {
         let style = appModel.settings.iconStyle
         let isColored = appModel.settings.isColoredIcon
 
-        if appModel.settings.isSplitPercentageShown {
+        // Nil when none is picked, or the API has stopped reporting the picked one.
+        let model = appModel.usageData?.scopedUsage.first { $0.name == appModel.settings.menuBarScopedModel }
+        let showsSplit = appModel.settings.isSplitPercentageShown
+        if showsSplit || model != nil {
+            var percentages = hasSessionLimit ? [percentage, weeklyPercentage] : [weeklyPercentage]
+            var colors: [Color] = hasSessionLimit ? [status.color, .purple] : [status.color]
+            if let model {
+                percentages.append(clamped(model.limit.percentage))
+                colors.append(.cyan)
+            }
             let icon = StackedBarIcon(
-                percentages: hasSessionLimit ? [percentage, weeklyPercentage] : [weeklyPercentage],
-                colors: isColored
-                    ? (hasSessionLimit ? [status.color, .purple] : [status.color])
-                    : [.black, .black],
+                percentages: percentages,
+                colors: isColored ? colors : colors.map { _ in .black },
                 isLoading: isLoading,
                 isStale: isStale,
-                showsEachPercentage: true
+                showsEachPercentage: showsSplit
             )
             button.image = iconRenderer.image(of: icon, isColored: isColored)
             return

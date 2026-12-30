@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Option to show one model-specific limit as an extra bar in the Claude menu bar icon
+
 ### Fixed
 
 - Stop failing with "Failed to parse server response" when the account has no 5-hour session limit (`five_hour` is `null`); the 5-hour card is hidden and the menu bar icon and notifications follow the weekly limit instead

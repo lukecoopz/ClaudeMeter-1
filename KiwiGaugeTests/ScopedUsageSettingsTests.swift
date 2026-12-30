@@ -40,6 +40,16 @@ final class ScopedUsageSettingsTests: XCTestCase {
         XCTAssertTrue(decoded.isScopedModelShown("Opus"))
     }
 
+    func test_menuBarScopedModel_defaultsToNoneAndSurvivesRoundTrip() throws {
+        var settings = try decodeSettings("{}")
+        XCTAssertNil(settings.menuBarScopedModel)
+
+        settings.menuBarScopedModel = "Fable"
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+
+        XCTAssertEqual(decoded.menuBarScopedModel, "Fable")
+    }
+
     // MARK: - Public JSON export
 
     /// `~/.kiwigauge/usage.json` is a documented contract for statusline scripts.

@@ -28,6 +28,9 @@ struct AppSettings: Codable, Equatable, Sendable {
     /// Empty by default, so a newly reported model appears without any setup.
     var hiddenScopedModels: Set<String>
 
+    /// Model-scoped limit shown as an extra bar in the Claude menu bar icon, by API display name
+    var menuBarScopedModel: String?
+
     /// Whether to show Grok usage meters in the popover
     var isGrokUsageShown: Bool
 
@@ -74,6 +77,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         isFirstLaunch: true,
         cachedOrganizationId: nil,
         hiddenScopedModels: [],
+        menuBarScopedModel: nil,
         isGrokUsageShown: false,
         grokBarFillColorHex: "FFFFFF",
         isClaudeUsageShown: true,
@@ -95,6 +99,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         case isFirstLaunch = "is_first_launch"
         case cachedOrganizationId = "cached_organization_id"
         case hiddenScopedModels = "hidden_scoped_models"
+        case menuBarScopedModel = "menu_bar_scoped_model"
         case isGrokUsageShown = "show_grok_usage"
         case grokBarFillColorHex = "grok_bar_fill_color_hex"
         case isClaudeUsageShown = "show_claude_usage"
@@ -125,6 +130,7 @@ extension AppSettings {
         notificationThresholds = try container.decodeIfPresent(NotificationThresholds.self, forKey: .notificationThresholds) ?? defaults.notificationThresholds
         isFirstLaunch = try container.decodeIfPresent(Bool.self, forKey: .isFirstLaunch) ?? defaults.isFirstLaunch
         cachedOrganizationId = try container.decodeIfPresent(UUID.self, forKey: .cachedOrganizationId)
+        menuBarScopedModel = try container.decodeIfPresent(String.self, forKey: .menuBarScopedModel)
         if let hidden = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenScopedModels) {
             hiddenScopedModels = hidden
         } else {
