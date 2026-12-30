@@ -75,7 +75,7 @@ struct SettingsView: View {
                 case .claude:
                     showClaudeSection
                     sessionKeySection
-                    sonnetUsageSection
+                    modelUsageSection
                     iconStyleSection(
                         title: "Menu Bar Icon Style",
                         subtitle: "Choose how the Claude icon appears in the menu bar",
@@ -270,26 +270,68 @@ struct SettingsView: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
-    // MARK: - Sonnet Usage Section
+    // MARK: - Model Usage Section
 
-    private var sonnetUsageSection: some View {
-        HStack {
+    private var scopedModelNames: [String] {
+        appModel.usageData?.scopedUsage.map(\.name) ?? []
+    }
+
+    private var modelUsageSection: some View {
+        let names = scopedModelNames
+
+        return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Show Sonnet Usage")
+                Text("Model Usage")
                     .font(.subheadline)
-                Text("Display weekly Sonnet usage in the menu bar popover")
+                Text("Choose which model-specific weekly limits appear in the menu bar popover")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Spacer()
+            if names.isEmpty {
+                Text("Your account has no model-specific limits right now. Any that appear will be listed here.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(names, id: \.self) { name in
+                    HStack {
+                        Text(name)
+                            .font(.callout)
 
-            Toggle("", isOn: $appModel.settings.isSonnetUsageShown)
-                .labelsHidden()
+                        Spacer()
+
+                        Toggle("", isOn: scopedModelBinding(for: name))
+                            .labelsHidden()
+                            .accessibilityLabel("Show \(name) usage")
+                    }
+                }
+
+                Divider()
+
+                Picker("Show in Menu Bar", selection: $appModel.settings.menuBarScopedModel) {
+                    Text("None").tag(String?.none)
+                    ForEach(names, id: \.self) { name in
+                        Text(name).tag(String?.some(name))
+                    }
+                }
+                .font(.callout)
+
+                Text("Adds that model as an extra bar, replacing the icon style")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding()
         .background(.quaternary.opacity(0.3))
         .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func scopedModelBinding(for name: String) -> Binding<Bool> {
+        Binding(
+            get: { appModel.settings.isScopedModelShown(name) },
+            set: { appModel.settings.setScopedModel(name, isShown: $0) }
+        )
     }
 
     // MARK: - Grok Usage Section

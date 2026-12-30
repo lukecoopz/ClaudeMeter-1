@@ -26,10 +26,14 @@ struct UsagePopoverView: View {
         }
     }
 
+    private var shownScopedUsage: [ScopedUsageLimit] {
+        (appModel.usageData?.scopedUsage ?? []).filter { appModel.settings.isScopedModelShown($0.name) }
+    }
+
     private var popoverHeight: CGFloat {
         switch focus {
         case .claude:
-            return appModel.settings.isSonnetUsageShown ? 520 : 460
+            return shownScopedUsage.isEmpty ? 460 : 520
         case .grok:
             return 420
         }
@@ -128,12 +132,15 @@ struct UsagePopoverView: View {
         if let usageData = appModel.usageData {
             ScrollView {
                 VStack(spacing: 16) {
-                    UsageCardView(
-                        title: "5-Hour Session",
-                        usageLimit: usageData.sessionUsage,
-                        icon: "gauge.with.dots.needle.67percent",
-                        windowDuration: Constants.Pacing.sessionWindow
-                    )
+                    // Hidden when the account has no 5-hour limit
+                    if let sessionUsage = usageData.sessionUsage {
+                        UsageCardView(
+                            title: "5-Hour Session",
+                            usageLimit: sessionUsage,
+                            icon: "gauge.with.dots.needle.67percent",
+                            windowDuration: Constants.Pacing.sessionWindow
+                        )
+                    }
 
                     UsageCardView(
                         title: "Weekly Usage",
@@ -142,10 +149,10 @@ struct UsagePopoverView: View {
                         windowDuration: Constants.Pacing.weeklyWindow
                     )
 
-                    if appModel.settings.isSonnetUsageShown, let sonnetUsage = usageData.sonnetUsage {
+                    ForEach(shownScopedUsage) { scoped in
                         UsageCardView(
-                            title: "Weekly Sonnet",
-                            usageLimit: sonnetUsage,
+                            title: scoped.title,
+                            usageLimit: scoped.limit,
                             icon: "sparkles",
                             windowDuration: Constants.Pacing.weeklyWindow
                         )

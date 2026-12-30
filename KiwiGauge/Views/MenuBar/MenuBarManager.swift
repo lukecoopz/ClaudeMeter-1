@@ -151,6 +151,7 @@ final class MenuBarManager {
             _ = appModel.grokBotUsage
             _ = appModel.settings.isGrokBotMenuBarShown
             _ = appModel.settings.isSplitPercentageShown
+            _ = appModel.settings.menuBarScopedModel
             _ = appModel.settings.grokIsSplitPercentageShown
             _ = appModel.settings.grokBotBarFillColorHex
             _ = appModel.grokErrorMessage
@@ -170,21 +171,31 @@ final class MenuBarManager {
     private func updateClaudeIcon() {
         guard let button = claudeStatusItem?.button else { return }
 
-        let percentage = clamped(appModel.usageData?.sessionUsage.percentage ?? 0)
+        let percentage = clamped(appModel.usageData?.primaryUsage.percentage ?? 0)
         let weeklyPercentage = clamped(appModel.usageData?.weeklyUsage.percentage ?? 0)
         let status = appModel.usageData?.primaryStatus ?? .safe
+        let hasSessionLimit = appModel.usageData.map { $0.sessionUsage != nil } ?? true
         let isStale = appModel.usageData?.isStale ?? false
         let isLoading = appModel.isLoading
         let style = appModel.settings.iconStyle
         let isColored = appModel.settings.isColoredIcon
 
-        if appModel.settings.isSplitPercentageShown {
+        // Nil when none is picked, or the API has stopped reporting the picked one.
+        let model = appModel.usageData?.scopedUsage.first { $0.name == appModel.settings.menuBarScopedModel }
+        let showsSplit = appModel.settings.isSplitPercentageShown
+        if showsSplit || model != nil {
+            var percentages = hasSessionLimit ? [percentage, weeklyPercentage] : [weeklyPercentage]
+            var colors: [Color] = hasSessionLimit ? [status.color, .purple] : [status.color]
+            if let model {
+                percentages.append(clamped(model.limit.percentage))
+                colors.append(.cyan)
+            }
             let icon = StackedBarIcon(
-                percentages: [percentage, weeklyPercentage],
-                colors: isColored ? [status.color, .purple] : [.black, .black],
+                percentages: percentages,
+                colors: isColored ? colors : colors.map { _ in .black },
                 isLoading: isLoading,
                 isStale: isStale,
-                showsEachPercentage: true
+                showsEachPercentage: showsSplit
             )
             button.image = iconRenderer.image(of: icon, isColored: isColored)
             return
@@ -197,7 +208,8 @@ final class MenuBarManager {
             isLoading: isLoading,
             isStale: isStale,
             style: style,
-            isColored: isColored
+            isColored: isColored,
+            hasSessionLimit: hasSessionLimit
         )
     }
 
@@ -261,7 +273,8 @@ final class MenuBarManager {
         isLoading: Bool,
         isStale: Bool,
         style: IconStyle,
-        isColored: Bool
+        isColored: Bool,
+        hasSessionLimit: Bool = true
     ) -> NSImage {
         if let cachedImage = iconCache.get(
             percentage: percentage,
@@ -270,6 +283,7 @@ final class MenuBarManager {
             isStale: isStale,
             iconStyle: style,
             weeklyPercentage: weeklyPercentage,
+            hasSessionLimit: hasSessionLimit,
             isColored: isColored
         ) {
             return cachedImage
@@ -282,6 +296,7 @@ final class MenuBarManager {
             isStale: isStale,
             iconStyle: style,
             weeklyPercentage: weeklyPercentage,
+            hasSessionLimit: hasSessionLimit,
             isColored: isColored
         )
 
@@ -293,6 +308,7 @@ final class MenuBarManager {
             isStale: isStale,
             iconStyle: style,
             weeklyPercentage: weeklyPercentage,
+            hasSessionLimit: hasSessionLimit,
             isColored: isColored
         )
 

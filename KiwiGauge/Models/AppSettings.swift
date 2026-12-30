@@ -24,8 +24,12 @@ struct AppSettings: Codable, Equatable, Sendable {
     /// Last known organization ID (cached)
     var cachedOrganizationId: UUID?
 
-    /// Whether to show Sonnet usage in the popover
-    var isSonnetUsageShown: Bool
+    /// Model-scoped limits the user has switched off, by API display name.
+    /// Empty by default, so a newly reported model appears without any setup.
+    var hiddenScopedModels: Set<String>
+
+    /// Model-scoped limit shown as an extra bar in the Claude menu bar icon, by API display name
+    var menuBarScopedModel: String?
 
     /// Whether to show Grok usage meters in the popover
     var isGrokUsageShown: Bool
@@ -72,7 +76,8 @@ struct AppSettings: Codable, Equatable, Sendable {
         notificationThresholds: .default,
         isFirstLaunch: true,
         cachedOrganizationId: nil,
-        isSonnetUsageShown: false,
+        hiddenScopedModels: [],
+        menuBarScopedModel: nil,
         isGrokUsageShown: false,
         grokBarFillColorHex: "FFFFFF",
         isClaudeUsageShown: true,
@@ -93,7 +98,8 @@ struct AppSettings: Codable, Equatable, Sendable {
         case notificationThresholds = "notification_thresholds"
         case isFirstLaunch = "is_first_launch"
         case cachedOrganizationId = "cached_organization_id"
-        case isSonnetUsageShown = "show_sonnet_usage"
+        case hiddenScopedModels = "hidden_scoped_models"
+        case menuBarScopedModel = "menu_bar_scoped_model"
         case isGrokUsageShown = "show_grok_usage"
         case grokBarFillColorHex = "grok_bar_fill_color_hex"
         case isClaudeUsageShown = "show_claude_usage"
@@ -107,6 +113,11 @@ struct AppSettings: Codable, Equatable, Sendable {
         case grokIconStyle = "grok_icon_style"
         case grokIsColoredIcon = "grok_is_colored_icon"
     }
+
+    /// Read-only: migrates settings saved before `hiddenScopedModels` existed.
+    private enum LegacyCodingKeys: String, CodingKey {
+        case showSonnetUsage = "show_sonnet_usage"
+    }
 }
 
 extension AppSettings {
@@ -119,7 +130,14 @@ extension AppSettings {
         notificationThresholds = try container.decodeIfPresent(NotificationThresholds.self, forKey: .notificationThresholds) ?? defaults.notificationThresholds
         isFirstLaunch = try container.decodeIfPresent(Bool.self, forKey: .isFirstLaunch) ?? defaults.isFirstLaunch
         cachedOrganizationId = try container.decodeIfPresent(UUID.self, forKey: .cachedOrganizationId)
-        isSonnetUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isSonnetUsageShown) ?? defaults.isSonnetUsageShown
+        menuBarScopedModel = try container.decodeIfPresent(String.self, forKey: .menuBarScopedModel)
+        if let hidden = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenScopedModels) {
+            hiddenScopedModels = hidden
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyCodingKeys.self)
+            let showSonnet = try legacy.decodeIfPresent(Bool.self, forKey: .showSonnetUsage)
+            hiddenScopedModels = showSonnet == false ? ["Sonnet"] : defaults.hiddenScopedModels
+        }
         isGrokUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isGrokUsageShown) ?? defaults.isGrokUsageShown
         grokBarFillColorHex = try container.decodeIfPresent(String.self, forKey: .grokBarFillColorHex) ?? defaults.grokBarFillColorHex
         isClaudeUsageShown = try container.decodeIfPresent(Bool.self, forKey: .isClaudeUsageShown) ?? defaults.isClaudeUsageShown
@@ -140,5 +158,18 @@ extension AppSettings {
     /// Validate refresh interval is within bounds
     mutating func setRefreshInterval(_ interval: TimeInterval) {
         refreshInterval = max(60, min(600, interval))
+    }
+
+    /// Whether a model-scoped limit should appear in the popover
+    func isScopedModelShown(_ name: String) -> Bool {
+        !hiddenScopedModels.contains(name)
+    }
+
+    mutating func setScopedModel(_ name: String, isShown: Bool) {
+        if isShown {
+            hiddenScopedModels.remove(name)
+        } else {
+            hiddenScopedModels.insert(name)
+        }
     }
 }

@@ -6,10 +6,11 @@ Keep track of your Claude.ai and Grok plan usage at a glance.
 
 ## Features
 
-- **Real-time usage monitoring** - Track Claude 5-hour session, 7-day weekly, and Sonnet limits, plus Grok Models and Other Models
+- **Real-time usage monitoring** - Track Claude 5-hour session, 7-day weekly, and model-specific limits, plus Grok Models and Other Models
 - **Grok Bot weekly usage** - Optional bar in the Grok popover with its own colour, which can also be stacked in the Grok menu bar icon
 - **Split percentages** - Optionally show a separate percentage beside each menu bar bar, for Claude and Grok independently
 - **Two menu bar icons** - Claude and Grok usage stay separate, with independent styles and colours
+- **Any model, no update needed** - Model-specific limits (Fable, Opus, Sonnet, ...) are read from whatever the API reports, so a newly launched model is listed in Settings without an app update and shown in the popover, and can be switched off
 - **Multiple icon styles** - Choose from 6 icon styles: Battery, Circular, Minimal, Segments, Dual Bar, or Gauge
 - **Pacing indicator** - Flame icon warns when you're using Claude faster than sustainable pace
 - **Smart notifications** - Configurable alerts at warning and critical thresholds (defaults: 75% and 90%)
@@ -27,7 +28,7 @@ The menu bar icon changes colour based on your usage levels:
   <img src="docs/menubar-critical.png" width="260" alt="Menu bar - Critical threshold">
 </p>
 
-When using Sonnet models, an additional indicator shows your Sonnet-specific usage:
+When a model has its own weekly cap, an additional card shows that model's usage:
 
 <p align="center">
   <img src="docs/menubar-sonnet.png" width="300" alt="Menu bar - Sonnet usage">
@@ -178,16 +179,31 @@ KiwiGauge exports usage data to `~/.kiwigauge/usage.json` for use with external 
     "reset_at": "2025-12-24T12:00:00Z",
     "utilization": 29
   },
-  "sonnet_usage": {
-    "reset_at": "2025-12-30T00:00:00Z",
-    "utilization": 15
-  },
   "weekly_usage": {
     "reset_at": "2025-12-30T00:00:00Z",
     "utilization": 45
+  },
+  "scoped_usage": [
+    {
+      "name": "Fable",
+      "is_active": true,
+      "limit": {
+        "reset_at": "2025-12-30T00:00:00Z",
+        "utilization": 23
+      }
+    }
+  ],
+  "sonnet_usage": {
+    "reset_at": "2025-12-30T00:00:00Z",
+    "utilization": 15
   }
 }
 ```
+
+`session_usage` is omitted when your account has no 5-hour session limit.
+`scoped_usage` lists every model-specific limit the API reports, named as the API names it.
+`sonnet_usage` is kept as a deprecated alias so existing statusline scripts keep working; it is
+present only when a Sonnet limit exists. Prefer `scoped_usage` for new scripts.
 
 **Example: Claude Code statusline**
 
@@ -195,7 +211,8 @@ Create `~/.claude/statusline.sh`:
 
 ```bash
 #!/bin/bash
-usage=$(jq -r '.session_usage.utilization' ~/.kiwigauge/usage.json 2>/dev/null)
+# Falls back to weekly usage when there is no 5-hour session limit
+usage=$(jq -r '(.session_usage // .weekly_usage).utilization' ~/.kiwigauge/usage.json 2>/dev/null)
 
 if [ -z "$usage" ] || [ "$usage" = "null" ]; then
   echo "Usage: ~"
