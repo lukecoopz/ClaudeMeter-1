@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create or update the Homebrew cask for a ClaudeMeter release."""
+"""Create or update the Homebrew cask for a KiwiGauge release."""
 
 from __future__ import annotations
 
@@ -7,24 +7,24 @@ import argparse
 import re
 from pathlib import Path
 
-CASK_TEMPLATE = """cask "claudemeter" do
+CASK_TEMPLATE = """cask "kiwigauge" do
   version "{version}"
   sha256 "{sha256}"
 
-  url "https://github.com/lukecoopz/ClaudeMeter-1/releases/download/v#{{version}}/ClaudeMeter-#{{version}}.zip"
-  name "ClaudeMeter"
+  url "https://github.com/lukecoopz/KiwiGauge/releases/download/v#{{version}}/KiwiGauge-#{{version}}.zip"
+  name "KiwiGauge"
   desc "macOS menu bar app for monitoring Claude.ai and Grok usage"
-  homepage "https://github.com/lukecoopz/ClaudeMeter-1"
+  homepage "https://github.com/lukecoopz/KiwiGauge"
 
   depends_on macos: :sonoma
 
-  app "ClaudeMeter.app"
+  app "KiwiGauge.app"
 
   zap trash: [
-    "~/Library/Preferences/com.eddmann.ClaudeMeter.plist",
-    "~/Library/Application Support/com.claudemeter",
-    "~/Library/Containers/com.eddmann.ClaudeMeter",
-    "~/.claudemeter"
+    "~/Library/Preferences/com.lukecoopz.KiwiGauge.plist",
+    "~/Library/Application Support/com.kiwigauge",
+    "~/Library/Containers/com.lukecoopz.KiwiGauge",
+    "~/.kiwigauge"
   ]
 end
 """

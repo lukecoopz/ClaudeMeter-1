@@ -28,10 +28,10 @@ jobs:
       - name: Run tests
         run: |
           xcodebuild test \
-            -project ClaudeMeter.xcodeproj \
-            -scheme ClaudeMeter \
+            -project KiwiGauge.xcodeproj \
+            -scheme KiwiGauge \
             -configuration Debug \
-            -skip-testing:ClaudeMeterTests/MenuBarIconSnapshotTests \
+            -skip-testing:KiwiGaugeTests/MenuBarIconSnapshotTests \
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO

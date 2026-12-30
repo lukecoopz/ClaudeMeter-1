@@ -1,4 +1,4 @@
-name: Release ClaudeMeter
+name: Release KiwiGauge
 
 on:
   workflow_dispatch:
@@ -46,11 +46,11 @@ jobs:
       - name: Update version in project
         run: |
           # Update MARKETING_VERSION in project.pbxproj
-          sed -i '' "s/MARKETING_VERSION = [^;]*/MARKETING_VERSION = ${{ steps.version.outputs.version }}/g" ClaudeMeter.xcodeproj/project.pbxproj
+          sed -i '' "s/MARKETING_VERSION = [^;]*/MARKETING_VERSION = ${{ steps.version.outputs.version }}/g" KiwiGauge.xcodeproj/project.pbxproj
 
           # Extract major version number for CURRENT_PROJECT_VERSION (e.g., 1.0.0 -> 1)
           BUILD_NUMBER=$(echo "${{ steps.version.outputs.version }}" | sed 's/[^0-9]*\([0-9]*\).*/\1/')
-          sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = $BUILD_NUMBER/g" ClaudeMeter.xcodeproj/project.pbxproj
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = $BUILD_NUMBER/g" KiwiGauge.xcodeproj/project.pbxproj
 
           echo "Updated version to ${{ steps.version.outputs.version }} (build $BUILD_NUMBER)"
 
@@ -66,8 +66,8 @@ jobs:
       - name: Build app
         run: |
           xcodebuild clean build \
-            -project ClaudeMeter.xcodeproj \
-            -scheme ClaudeMeter \
+            -project KiwiGauge.xcodeproj \
+            -scheme KiwiGauge \
             -configuration Release \
             -derivedDataPath ./build \
             -arch x86_64 -arch arm64 \
@@ -78,24 +78,24 @@ jobs:
 
       - name: Verify ad-hoc signature
         run: |
-          APP_PATH="build/Build/Products/Release/ClaudeMeter.app"
+          APP_PATH="build/Build/Products/Release/KiwiGauge.app"
           codesign --force --deep --sign - "$APP_PATH"
           codesign -dvv "$APP_PATH"
 
       - name: Create ZIP
         run: |
           cd build/Build/Products/Release
-          xattr -cr ClaudeMeter.app
-          find ClaudeMeter.app -name '._*' -delete
-          zip -r ../../../../ClaudeMeter-${{ steps.version.outputs.version }}.zip ClaudeMeter.app
+          xattr -cr KiwiGauge.app
+          find KiwiGauge.app -name '._*' -delete
+          zip -r ../../../../KiwiGauge-${{ steps.version.outputs.version }}.zip KiwiGauge.app
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.version.outputs.version }}
-          name: ClaudeMeter v${{ steps.version.outputs.version }}
+          name: KiwiGauge v${{ steps.version.outputs.version }}
           body: ${{ steps.changelog.outputs.content }}
-          files: ClaudeMeter-${{ steps.version.outputs.version }}.zip
+          files: KiwiGauge-${{ steps.version.outputs.version }}.zip
           draft: false
           prerelease: false
         env:
@@ -105,7 +105,7 @@ jobs:
         env:
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
         run: |
-          SHA=$(shasum -a 256 ClaudeMeter-${{ steps.version.outputs.version }}.zip | cut -d' ' -f1)
+          SHA=$(shasum -a 256 KiwiGauge-${{ steps.version.outputs.version }}.zip | cut -d' ' -f1)
 
           mkdir -p ~/.ssh
           printf '%s\n' "$HOMEBREW_TAP_DEPLOY_KEY" > ~/.ssh/tap_deploy
@@ -115,15 +115,15 @@ jobs:
           GIT_SSH_COMMAND='ssh -i ~/.ssh/tap_deploy -o IdentitiesOnly=yes' \
             git clone git@github.com:lukecoopz/homebrew-tap.git
           python3 scripts/update-homebrew-cask.py \
-            --cask homebrew-tap/Casks/claudemeter.rb \
+            --cask homebrew-tap/Casks/kiwigauge.rb \
             --version "${{ steps.version.outputs.version }}" \
             --sha256 "$SHA"
 
           cd homebrew-tap
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Casks/claudemeter.rb
+          git add Casks/kiwigauge.rb
           git diff --cached --quiet && exit 0
-          git commit -m "chore(claudemeter): update to ${{ steps.version.outputs.version }}"
+          git commit -m "chore(kiwigauge): update to ${{ steps.version.outputs.version }}"
           GIT_SSH_COMMAND='ssh -i ~/.ssh/tap_deploy -o IdentitiesOnly=yes' git push
           rm -f ~/.ssh/tap_deploy
