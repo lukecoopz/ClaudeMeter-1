@@ -3,6 +3,17 @@ import XCTest
 
 @MainActor
 final class AppModelTests: XCTestCase {
+    func test_claudeIcon_canOnlyBeHiddenWhileGrokIsShown() throws {
+        var settings = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        XCTAssertTrue(settings.isClaudeIconShown)
+
+        settings.isClaudeUsageShown = false
+        XCTAssertTrue(settings.isClaudeIconShown)
+
+        settings.isGrokUsageShown = true
+        XCTAssertFalse(settings.isClaudeIconShown)
+    }
+
     func test_bootstrap_withoutSessionKey_showsSetupState() async {
         let usageService = UsageServiceStub(fetchUsageResult: .failure(TestError(message: TestConstants.unexpectedErrorMessage)))
         let notificationService = NotificationServiceSpy()

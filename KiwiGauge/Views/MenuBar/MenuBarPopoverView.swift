@@ -20,7 +20,7 @@ struct MenuBarPopoverView: View {
             if appModel.isSetupComplete {
                 UsagePopoverView(appModel: appModel, focus: .claude, onRequestClose: onRequestClose)
             } else {
-                SetupWizardView(appModel: appModel)
+                SetupWizardView(appModel: appModel, onRequestClose: onRequestClose)
             }
         }
     }

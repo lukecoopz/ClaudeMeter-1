@@ -99,6 +99,7 @@ final class AppModel {
             startRefreshLoop()
         } else if settings.isGrokUsageShown {
             await refreshGrokUsage()
+            startRefreshLoop()
         }
 
         startWakeObserver()
@@ -238,7 +239,13 @@ final class AppModel {
         isSetupComplete = false
         usageData = nil
         errorMessage = nil
-        refreshTask?.cancel()
+        startRefreshLoop()
+    }
+
+    /// Sets up the app for someone without a Claude account.
+    func useGrokOnly() {
+        settings.isGrokUsageShown = true
+        settings.isClaudeUsageShown = false
     }
 
     // MARK: - Notifications
@@ -270,7 +277,8 @@ final class AppModel {
             try? await settingsRepository.save(settings)
         }
 
-        if previous.refreshInterval != settings.refreshInterval {
+        if previous.refreshInterval != settings.refreshInterval
+            || previous.isGrokUsageShown != settings.isGrokUsageShown {
             startRefreshLoop()
         }
 
@@ -283,7 +291,7 @@ final class AppModel {
 
     private func startRefreshLoop() {
         refreshTask?.cancel()
-        guard isSetupComplete else { return }
+        guard isSetupComplete || settings.isGrokUsageShown else { return }
 
         let interval = Duration.seconds(Int(settings.refreshInterval))
         refreshTask = Task { [weak self] in

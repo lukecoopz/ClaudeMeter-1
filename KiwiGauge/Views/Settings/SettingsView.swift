@@ -73,6 +73,7 @@ struct SettingsView: View {
 
                 switch appModel.settingsProvider {
                 case .claude:
+                    showClaudeSection
                     sessionKeySection
                     sonnetUsageSection
                     iconStyleSection(
@@ -97,6 +98,35 @@ struct SettingsView: View {
             }
         }
         .padding(24)
+    }
+
+    // MARK: - Claude Visibility Section
+
+    private var showClaudeSection: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Show Claude Usage")
+                    .font(.subheadline)
+                Text(appModel.settings.isGrokUsageShown
+                    ? "Shows the Claude menu bar icon"
+                    : "Turn on Grok usage to hide the Claude icon")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            Toggle("", isOn: Binding(
+                get: { appModel.settings.isClaudeIconShown },
+                set: { appModel.settings.isClaudeUsageShown = $0 }
+            ))
+            .labelsHidden()
+            .disabled(!appModel.settings.isGrokUsageShown)
+            .accessibilityLabel("Show Claude usage")
+        }
+        .padding(16)
+        .background(.quaternary.opacity(0.5))
+        .cornerRadius(8)
     }
 
     // MARK: - Claude Session Section
