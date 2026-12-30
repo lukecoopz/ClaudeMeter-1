@@ -65,6 +65,10 @@ Configure your Claude session, refresh interval, icon style, and notification th
   <img src="docs/settings-notifications.png" width="380" alt="Settings - Notifications">
 </p>
 
+<p align="center">
+  <img src="docs/about.png" width="380" alt="About screen showing the KiwiGauge icon and version 2.0.0">
+</p>
+
 ### Setup Wizard
 
 <p align="center">
